@@ -85,16 +85,29 @@ namespace Plugin {
 
             Sink(Controller& parent)
                 : _parent(parent)
+                , _submissionLock()
+                , _stopping(false)
                 , _job(parent) {
             }
             ~Sink() override {
                 _job.Revoke();
             }
 
+            void Stop()
+            {
+                _submissionLock.Lock();
+                _stopping = true;
+                _submissionLock.Unlock();
+                _job.Revoke();
+            }
+
         private:
             void Updated() override
             {
-                _job.Submit();
+                Core::SafeSyncType<Core::CriticalSection> lock(_submissionLock);
+                if (_stopping == false) {
+                    _job.Submit();
+                }
             }
             void Activated(const string& callsign, PluginHost::IShell* plugin) override
             {
@@ -126,6 +139,8 @@ namespace Plugin {
 
         private:
             Controller& _parent;
+            Core::CriticalSection _submissionLock;
+            bool _stopping;
             Core::WorkerPool::JobType<Job> _job;
         };
 
@@ -268,6 +283,7 @@ namespace Plugin {
         }
         inline uint32_t Stopped()
         {
+            _systemInfoReport.Stop();
             return (Core::ERROR_NONE);
         }
 
