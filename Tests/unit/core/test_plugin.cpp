@@ -1428,7 +1428,7 @@ namespace PluginGap {
         EXPECT_EQ(PluginHost::Service::BuildLibrarySearchPaths("", "/usr/lib/thunder-other/libExample.so", roots),
             (std::vector<string>{ "/usr/lib/thunder-other/libExample.so" }));
         EXPECT_EQ(PluginHost::Service::BuildLibrarySearchPaths("", "/usr/lib/thunder/../../tmp/libExample.so", roots),
-            (std::vector<string>{ "/tmp/libExample.so" }));
+            (std::vector<string>{ "/usr/tmp/libExample.so" }));
 
         EXPECT_TRUE(PluginHost::Service::BuildLibrarySearchPaths("", "../libExample.so", roots).empty());
         EXPECT_TRUE(PluginHost::Service::BuildLibrarySearchPaths("", "plugins/../../libExample.so", roots).empty());

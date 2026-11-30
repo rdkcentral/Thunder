@@ -33,7 +33,7 @@ namespace PluginHost {
 
             if (normalized.empty() == false) {
                 const string rootPath(Core::Directory::Normalize(systemRoot));
-                const bool absolute(Core::File::IsPathAbsolute(locator));
+                const bool absolute(Core::File::IsPathAbsolute(normalized));
 
                 if (absolute == true) {
                     result.emplace_back(Core::File::Normalize(rootPath + normalized));

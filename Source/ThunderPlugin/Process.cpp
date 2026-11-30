@@ -350,17 +350,22 @@ POP_WARNING()
         void* result = nullptr;
 
         if ((options.Locator != nullptr) && (options.ClassName != nullptr)) {
-            std::vector<string> defaultPaths{ options.PersistentPath, options.SystemPath };
+            std::vector<string> searchPaths;
 
-            if (options.ExtensionPath.empty() == false) {
-                defaultPaths.emplace_back(options.ExtensionPath);
+            if (options.LinkerPaths.empty() == false) {
+                searchPaths = PluginHost::Service::BuildLibrarySearchPaths(options.SystemRootPath, options.Locator, options.LinkerPaths);
+            } else {
+                std::vector<string> defaultPaths{ options.PersistentPath, options.SystemPath };
+
+                if (options.ExtensionPath.empty() == false) {
+                    defaultPaths.emplace_back(options.ExtensionPath);
+                }
+
+                defaultPaths.emplace_back(options.DataPath);
+                defaultPaths.emplace_back(options.AppPath + _T("Plugins"));
+
+                searchPaths = PluginHost::Service::BuildLibrarySearchPaths(options.SystemRootPath, options.Locator, defaultPaths);
             }
-
-            defaultPaths.emplace_back(options.DataPath);
-            defaultPaths.emplace_back(options.AppPath + _T("Plugins"));
-
-            const std::vector<string>& roots = (options.LinkerPaths.empty() == false ? options.LinkerPaths : defaultPaths);
-            const std::vector<string> searchPaths(PluginHost::Service::BuildLibrarySearchPaths(options.SystemRootPath, options.Locator, roots));
 
             for (const string& path : searchPaths) {
                 result = CheckInstance(path, options);
