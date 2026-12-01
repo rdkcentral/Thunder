@@ -52,10 +52,11 @@ class WebServerTest(unittest.TestCase):
         cls.addClassCleanup(log.close)
         cls.process = subprocess.Popen(
             [THUNDER, "-c", str(config_path)],
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.PIPE,
             stdout=log,
             stderr=subprocess.STDOUT,
         )
+        cls.addClassCleanup(cls.process.stdin.close)
         cls.addClassCleanup(cls.stop_server)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline and cls.process.poll() is None:
