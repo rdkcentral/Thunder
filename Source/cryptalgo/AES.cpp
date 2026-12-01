@@ -27,6 +27,7 @@ namespace Crypto {
         , _context()
         , _offset(0)
     {
+        mbedtls_aes_init(&_context);
         ::memset(_iv, 0, sizeof(_iv));
     }
 
@@ -38,27 +39,27 @@ namespace Crypto {
     uint32_t AESEncryption::Key(const uint8_t length, const uint8_t key[])
     {
         ASSERT((length == 16 /* 128 bits */) || (length == 24 /* 192 bits */) || (length == 32 /* 256 bits */));
-        mbedtls_aes_init(&_context);
-        return (mbedtls_aes_setkey_enc(&_context, key, (length << 3)));
+        const int result = mbedtls_aes_setkey_enc(&_context, key, (length << 3));
+        return (result == 0 ? Core::ERROR_NONE : Core::ERROR_GENERAL);
     }
 
     uint32_t AESEncryption::Encrypt(const uint32_t length, const uint8_t input[], uint8_t output[])
     {
 
-        uint32_t result = Core::ERROR_UNAVAILABLE;
+        int result = 0;
 
         switch (Type()) {
         case AES_ECB: {
             uint32_t offset = 0;
             uint32_t blockSize = ((length / 16) * 16);
 
-            while (offset < blockSize) {
+            while ((result == 0) && (offset < blockSize)) {
                 // First encrypt the whole blocks. No padding needed, yet
                 result = mbedtls_aes_crypt_ecb(&_context, MBEDTLS_AES_ENCRYPT, &(input[offset]), &(output[offset]));
                 offset += 16;
             }
 
-            if (blockSize < length) {
+            if ((result == 0) && (blockSize < length)) {
 
                 blockSize = (length - blockSize);
                 ASSERT(blockSize < 16);
@@ -81,7 +82,7 @@ namespace Crypto {
                 result = mbedtls_aes_crypt_cbc(&_context, MBEDTLS_AES_ENCRYPT, blockSize, _iv, input, output);
             }
 
-            if (blockSize < length) {
+            if ((result == 0) && (blockSize < length)) {
 
                 blockSize = (length - blockSize);
                 ASSERT(blockSize < 16);
@@ -105,7 +106,7 @@ namespace Crypto {
                 result = mbedtls_aes_crypt_cfb8(&_context, MBEDTLS_AES_ENCRYPT, blockSize, _iv, input, output);
             }
 
-            if (blockSize < length) {
+            if ((result == 0) && (blockSize < length)) {
 
                 blockSize = (length - blockSize);
                 ASSERT(blockSize < 16);
@@ -124,13 +125,13 @@ namespace Crypto {
 
                 uint32_t blockSize = static_cast<uint32_t>(((length - _offset) / 16) * 16) + delta;
                 // First encrypt the whole blocks. No padding needed, yet
-                result = mbedtls_aes_crypt_cfb128(&_context, MBEDTLS_AES_ENCRYPT, length, &_offset, _iv, input, output);
+                result = mbedtls_aes_crypt_cfb128(&_context, MBEDTLS_AES_ENCRYPT, blockSize, &_offset, _iv, input, output);
                 delta = length - blockSize;
             } else {
                 delta = length;
             }
 
-            if (delta > 0) {
+            if ((result == 0) && (delta > 0)) {
 
                 ASSERT(delta < 16);
                 uint8_t nextBlock[16];
@@ -158,7 +159,7 @@ namespace Crypto {
                 delta = length;
             }
 
-            if (delta > 0) {
+            if ((result == 0) && (delta > 0)) {
 
                 ASSERT(delta < 16);
                 uint8_t nextBlock[16];
@@ -174,10 +175,10 @@ namespace Crypto {
 #endif
         default:
             ASSERT(false);
-            break;
+            return (Core::ERROR_UNAVAILABLE);
         }
 
-        return (result);
+        return (result == 0 ? Core::ERROR_NONE : Core::ERROR_GENERAL);
     }
 
     AESDecryption::AESDecryption(const aesType type)
@@ -185,6 +186,7 @@ namespace Crypto {
         , _context()
         , _offset(0)
     {
+        mbedtls_aes_init(&_context);
         ::memset(_iv, 0, sizeof(_iv));
     }
 
@@ -195,34 +197,36 @@ namespace Crypto {
 
     uint32_t AESDecryption::Key(const uint8_t length, const uint8_t key[])
     {
-
+        int result = 0;
         ASSERT((length == 16 /* 128 bits */) || (length == 24 /* 192 bits */) || (length == 32 /* 256 bits */));
 
-        mbedtls_aes_init(&_context);
         if ((Type() == AES_CBC) || (Type() == AES_ECB)) {
             // TODO: Check if for ECB encryption we also need a decryption ckey or if we
             // should ude the encryption key. Not sure !!!!!
-            return (mbedtls_aes_setkey_dec(&_context, key, length << 3));
+            result = mbedtls_aes_setkey_dec(&_context, key, (length << 3));
+        } else {
+            result = mbedtls_aes_setkey_enc(&_context, key, (length << 3));
         }
-        return (mbedtls_aes_setkey_enc(&_context, key, (length << 3)));
+
+        return (result == 0 ? Core::ERROR_NONE : Core::ERROR_GENERAL);
     }
 
     uint32_t AESDecryption::Decrypt(const uint32_t length, const uint8_t input[], uint8_t output[])
     {
-        uint32_t result = Core::ERROR_UNAVAILABLE;
+        int result = 0;
 
         switch (Type()) {
         case AES_ECB: {
             uint32_t offset = 0;
             uint32_t blockSize = ((length / 16) * 16);
 
-            while (offset < blockSize) {
+            while ((result == 0) && (offset < blockSize)) {
                 // First encrypt the whole blocks. No padding needed, yet
                 result = mbedtls_aes_crypt_ecb(&_context, MBEDTLS_AES_DECRYPT, &(input[offset]), &(output[offset]));
                 offset += 16;
             }
 
-            if (blockSize < length) {
+            if ((result == 0) && (blockSize < length)) {
 
                 blockSize = (length - blockSize);
                 ASSERT(blockSize < 16);
@@ -245,7 +249,7 @@ namespace Crypto {
                 result = mbedtls_aes_crypt_cbc(&_context, MBEDTLS_AES_DECRYPT, blockSize, _iv, input, output);
             }
 
-            if (blockSize < length) {
+            if ((result == 0) && (blockSize < length)) {
 
                 blockSize = (length - blockSize);
                 ASSERT(blockSize < 16);
@@ -269,7 +273,7 @@ namespace Crypto {
                 result = mbedtls_aes_crypt_cfb8(&_context, MBEDTLS_AES_DECRYPT, blockSize, _iv, input, output);
             }
 
-            if (blockSize < length) {
+            if ((result == 0) && (blockSize < length)) {
 
                 blockSize = (length - blockSize);
                 ASSERT(blockSize < 16);
@@ -288,13 +292,13 @@ namespace Crypto {
 
                 uint32_t blockSize = static_cast<uint32_t>(((length - _offset) / 16) * 16) + delta;
                 // First encrypt the whole blocks. No padding needed, yet
-                result = mbedtls_aes_crypt_cfb128(&_context, MBEDTLS_AES_DECRYPT, length, &_offset, _iv, input, output);
+                result = mbedtls_aes_crypt_cfb128(&_context, MBEDTLS_AES_DECRYPT, blockSize, &_offset, _iv, input, output);
                 delta = length - blockSize;
             } else {
                 delta = length;
             }
 
-            if (delta > 0) {
+            if ((result == 0) && (delta > 0)) {
 
                 ASSERT(delta < 16);
                 uint8_t nextBlock[16];
@@ -322,7 +326,7 @@ namespace Crypto {
                 delta = length;
             }
 
-            if (delta > 0) {
+            if ((result == 0) && (delta > 0)) {
 
                 ASSERT(delta < 16);
                 uint8_t nextBlock[16];
@@ -338,10 +342,10 @@ namespace Crypto {
 #endif
         default:
             ASSERT(false);
-            break;
+            return (Core::ERROR_UNAVAILABLE);
         }
 
-        return (result);
+        return (result == 0 ? Core::ERROR_NONE : Core::ERROR_GENERAL);
     }
 }
 } // namespace Thunder::Crypto
