@@ -46,12 +46,9 @@ These are the options applicable to all plugins
 
 ### Static web files
 
-With `"webui": "UI"`, files are served under
-`/Service/<callsign>/UI/`. Requesting `/Service/<callsign>/UI` redirects
-permanently to `/Service/<callsign>/UI/`, preserving the query string.
-The trailing slash ensures that relative assets such as `bundle.js` resolve
-inside the UI directory. Both the directory URL and an explicit
-`/Service/<callsign>/UI/index.html` serve the index page.
+With `"webui": "UI"`, files are served under `/Service/<callsign>/UI/`. Requesting `/Service/<callsign>/UI` redirects permanently to `/Service/<callsign>/UI/`, preserving the query string.
+
+The trailing slash ensures that relative assets such as `bundle.js` resolve inside the UI directory. Both the directory URL and an explicit `/Service/<callsign>/UI/index.html` serve the index page.
 
 ### Sample Configuration
 
