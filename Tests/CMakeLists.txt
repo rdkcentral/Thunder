@@ -11,6 +11,13 @@ option(ENABLE_TEST_RUNTIME "Build Thunder test support library for plugin integr
 
 if(BUILD_TESTS)
     add_subdirectory(unit)
+
+    if(TARGET Thunder)
+        find_package(Python3 REQUIRED COMPONENTS Interpreter)
+        add_test(NAME Thunder_webserver
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/webserver/test_webserver.py $<TARGET_FILE:Thunder>)
+        set_tests_properties(Thunder_webserver PROPERTIES TIMEOUT 60)
+    endif()
 endif()
 
 if (FILE_UNLINK_TEST)
