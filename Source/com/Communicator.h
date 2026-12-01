@@ -1304,10 +1304,13 @@ namespace RPC {
                     result->AddRef();
 
                     // We expect an announce interface message now...
-                    _connections.insert(std::pair<uint32_t, RemoteConnection*>(result->Id(), result));
-                    auto locator = _announcements.emplace(std::piecewise_construct,
-                        std::forward_as_tuple(result->Id()),
+                    const uint32_t id = result->Id();
+                    _connections.insert(std::pair<uint32_t, RemoteConnection*>(id, result));
+                    const auto inserted = _announcements.emplace(std::piecewise_construct,
+                        std::forward_as_tuple(id),
                         std::forward_as_tuple(trigger, instance.Interface()));
+
+                    ASSERT(inserted.second == true);
 
                     // Distributed launches can wait for IPC handled by the ResourceMonitor.
                     _adminLock.Unlock();
@@ -1315,7 +1318,13 @@ namespace RPC {
                     uint32_t launchResult = result->Launch();
 
                     _adminLock.Lock();
-                    _announcements.find(result->Id())->second.CompleteLaunch();
+
+                    const auto launchAnnouncement = _announcements.find(id);
+
+                    ASSERT(launchAnnouncement != _announcements.end())
+
+                    launchAnnouncement->second.CompleteLaunch();
+
                     if (result->_channel.IsValid() == true) {
                         // An early announce linked this channel before the host-side PID was published.
                         result->_channel->Extension().RemoteProcessId(result->RemoteId());
@@ -1325,10 +1334,18 @@ namespace RPC {
                     // wait for the announce message to be exchanged
                     if ((launchResult == Core::ERROR_NONE) && (trigger.Lock(waitTime) == Core::ERROR_NONE)) {
 
-                        interfaceReturned = locator.first->second.Interface();
+                        _adminLock.Lock();
+
+                        const auto completedAnnouncement = _announcements.find(id);
+
+                        ASSERT(completedAnnouncement != _announcements.end());
+
+                        interfaceReturned = completedAnnouncement->second.Interface();
+
+                        _adminLock.Unlock();
 
                         if (interfaceReturned != nullptr) {
-                            connectionId = result->Id();
+                            connectionId = id;
                         }
 
                     } else {
@@ -1345,7 +1362,7 @@ namespace RPC {
                     _adminLock.Lock();
 
                     // Kill the Event registration. We are no longer interested in what will be hapening..
-                    _announcements.erase(locator.first);
+                    _announcements.erase(id);
 
                     result->Release();
                 }
