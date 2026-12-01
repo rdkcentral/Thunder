@@ -1306,11 +1306,9 @@ namespace RPC {
                     // We expect an announce interface message now...
                     const uint32_t id = result->Id();
                     _connections.insert(std::pair<uint32_t, RemoteConnection*>(id, result));
-                    const auto inserted = _announcements.emplace(std::piecewise_construct,
+                    _announcements.emplace(std::piecewise_construct,
                         std::forward_as_tuple(id),
                         std::forward_as_tuple(trigger, instance.Interface()));
-
-                    ASSERT(inserted.second == true);
 
                     // Distributed launches can wait for IPC handled by the ResourceMonitor.
                     _adminLock.Unlock();
