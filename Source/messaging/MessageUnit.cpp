@@ -76,10 +76,10 @@ ENUM_CONVERSION_END(Thunder::Core::Messaging::OutputMode)
                 Handler& operator=(Handler&&) = delete;
                 Handler& operator=(const Handler&) = delete;
 
-                Handler(uint8_t* buffer_, const uint16_t length_, const string& module_)
-                    : _buffer(buffer_)
-                    , _length(length_)
-                    , _module(module_)
+                Handler(uint8_t* buffer, const uint16_t length, const string& module)
+                    : _buffer(buffer)
+                    , _length(length)
+                    , _module(module)
                     , _offset(0)
                 {
                 }

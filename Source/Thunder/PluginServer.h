@@ -919,7 +919,7 @@ namespace PluginHost {
             template <typename CLASSTYPE>
             inline CLASSTYPE* ClassType()
             {
-                return (_handler != nullptr ? dynamic_cast<CLASSTYPE*>(_handler) : nullptr);
+                return (dynamic_cast<CLASSTYPE*>(_handler));
             }
             inline bool WebRequestSupported() const
             {
@@ -1016,7 +1016,7 @@ namespace PluginHost {
                     result = _unavailableHandler;
                 } else if (IsWebServerRequest(request.Path) == true) {
                     result = IFactories::Instance().Response();
-                    FileToServe(request.Path, *result, false);
+                    FileToServe(request, *result, false);
                 } else if (request.Verb == Web::Request::HTTP_OPTIONS) {
 
                     result = IFactories::Instance().Response();
@@ -2655,18 +2655,18 @@ namespace PluginHost {
 
                 // checks duplicate for new callsign notifier
                 template <typename... Args>
-                bool ConsideredDuplicate(Args&&... args) const
+                bool ConsideredDuplicate(const Args&... args) const
                 {
                     bool duplicate = true;
                     switch (_type) {
                     case Type::ALL:
-                        duplicate = _allnotifier.ConsideredDuplicate(std::forward<Args>(args)...);
+                        duplicate = _allnotifier.ConsideredDuplicate(args...);
                         break;
                     case Type::CALLSIGN:
-                        duplicate = _callsignnotifier.ConsideredDuplicate(std::forward<Args>(args)...);
+                        duplicate = _callsignnotifier.ConsideredDuplicate(args...);
                         break;
                     case Type::INTERFACE:
-                        duplicate = _interfacenotifier.ConsideredDuplicate(std::forward<Args>(args)...);
+                        duplicate = _interfacenotifier.ConsideredDuplicate(args...);
                         break;
                     default:
                         ASSERT(false);
@@ -2768,7 +2768,7 @@ namespace PluginHost {
                 {
                     _notificationLock.Lock();
 
-                    bool allowed = RegistrationAllowed(notification, std::forward<Args>(args)...);
+                    bool allowed = RegistrationAllowed(notification, args...);
 
                     ASSERT(allowed == true);
 
@@ -2895,12 +2895,12 @@ namespace PluginHost {
 
             private:
                 template <typename... Args>
-                bool RegistrationAllowed(NOTIFICATION* notification, Args&&... args) const
+                bool RegistrationAllowed(NOTIFICATION* notification, const Args&... args) const
                 {
                     bool notallowed = false; 
                     auto range = _notifiers.equal_range(notification);
                     for (auto it = range.first; it != range.second; ++it) {
-                        notallowed = it->second.ConsideredDuplicate(std::forward<Args>(args)...);
+                        notallowed = it->second.ConsideredDuplicate(args...);
                         if (notallowed == true) {
                             break;
                         }

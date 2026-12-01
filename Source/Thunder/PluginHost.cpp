@@ -101,7 +101,7 @@ namespace PluginHost {
         AdapterObserver& operator=(const AdapterObserver&) = delete;
 
         PUSH_WARNING(DISABLE_WARNING_THIS_IN_MEMBER_INITIALIZER_LIST)
-        AdapterObserver(string interface)
+        AdapterObserver(const string& interface)
             : _signal(false, true)
             , _interface(interface)
             , _observer(this)

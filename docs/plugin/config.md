@@ -44,6 +44,12 @@ These are the options applicable to all plugins
 | systemrootpath                   | Custom directory to search for the plugin .so files          | string    | -           |                                  |
 | startuporder                     | A simple mechanism for prioritising autostart plugins. Plugins will be started based on their startup order value - e.g. lower values will cause plugins to be started earlier than plugins with higher values | int       | 50          | 10                               |
 
+### Static web files
+
+With `"webui": "UI"`, files are served under `/Service/<callsign>/UI/`. Requesting `/Service/<callsign>/UI` redirects permanently to `/Service/<callsign>/UI/`, preserving the query string.
+
+The trailing slash ensures that relative assets such as `bundle.js` resolve inside the UI directory. Both the directory URL and an explicit `/Service/<callsign>/UI/index.html` serve the index page.
+
 ### Sample Configuration
 
 ```json
