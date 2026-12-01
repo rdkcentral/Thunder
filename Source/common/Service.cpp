@@ -76,13 +76,19 @@ namespace PluginHost {
         _notifierLock.Unlock();
     }
 
-    void Service::FileToServe(const string& webServiceRequest, Web::Response& response, const bool allowUnsafePath)
+    void Service::FileToServe(const Web::Request& request, Web::Response& response, const bool allowUnsafePath)
     {
+        const string& webServiceRequest = request.Path;
         Web::MIMETypes result;
         Web::EncodingTypes encoding = Web::ENCODING_UNKNOWN;
-        uint16_t offset = static_cast<uint16_t>(_config.WebPrefix().length()) + (_webURLPath.empty() ? 1 : static_cast<uint16_t>(_webURLPath.length()) + 2);
+        const string::size_type offset = _config.WebPrefix().length() + (_webURLPath.empty() ? 1 : _webURLPath.length() + 2);
         string fileToService = _webServerFilePath;
-        if ((webServiceRequest.length() <= offset) || (Web::MIMETypeAndEncodingForFile(webServiceRequest.substr(offset, -1), fileToService, result, encoding) == false)) {
+        if (webServiceRequest.length() == offset - 1) {
+            // A directory URL needs a trailing slash for relative asset URLs to resolve correctly.
+            response.ErrorCode = Web::STATUS_MOVED_PERMANENTLY;
+            response.Message = _T("Moved Permanently");
+            response.Location = webServiceRequest + '/' + (request.Query.IsSet() ? '?' + request.Query.Value() : EMPTY_STRING);
+        } else if ((webServiceRequest.length() <= offset) || (Web::MIMETypeAndEncodingForFile(webServiceRequest.substr(offset, -1), fileToService, result, encoding) == false)) {
             Core::ProxyType<Web::FileBody> fileBody(IFactories::Instance().FileBody());
 
             // No filename gives, be default, we go for the index.html page..
@@ -110,12 +116,14 @@ namespace PluginHost {
 
     bool Service::IsWebServerRequest(const string& segment) const
     {
-        // Prefix length, no need to compare, that has already been doen, otherwise
-        // this call would not be placed.
-        uint32_t prefixLength = static_cast<uint32_t>(_config.WebPrefix().length());
-        uint32_t webLength = static_cast<uint32_t>(_webURLPath.length());
+        // The plugin prefix has already been matched by the caller.
+        const string::size_type prefixLength = _config.WebPrefix().length();
+        const string::size_type webLength = _webURLPath.length();
+        const string::size_type pathLength = prefixLength + (webLength == 0 ? 0 : webLength + 1);
 
-        return ((_webServerFilePath.empty() == false) && (segment.length() >= prefixLength + webLength) && ((webLength == 0) || (segment.compare(prefixLength + 1, webLength, _webURLPath) == 0)));
+        return ((_webServerFilePath.empty() == false) && (segment.length() >= pathLength)
+            && ((webLength == 0) || (segment.compare(prefixLength + 1, webLength, _webURLPath) == 0))
+            && ((segment.length() == pathLength) || (segment[pathLength] == '/')));
     }
 }
 
