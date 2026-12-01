@@ -1426,6 +1426,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#static-web-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static web files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sample-configuration" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3382,6 +3393,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#static-web-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static web files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#sample-configuration" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3728,6 +3750,9 @@
 </tr>
 </tbody>
 </table>
+<h3 id="static-web-files">Static web files</h3>
+<p>With <code>"webui": "UI"</code>, files are served under <code>/Service/&lt;callsign&gt;/UI/</code>. Requesting <code>/Service/&lt;callsign&gt;/UI</code> redirects permanently to <code>/Service/&lt;callsign&gt;/UI/</code>, preserving the query string.</p>
+<p>The trailing slash ensures that relative assets such as <code>bundle.js</code> resolve inside the UI directory. Both the directory URL and an explicit <code>/Service/&lt;callsign&gt;/UI/index.html</code> serve the index page.</p>
 <h3 id="sample-configuration">Sample Configuration</h3>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">   </span><span class="nt">"locator"</span><span class="p">:</span><span class="s2">"libThunderSamplePlugin.so"</span><span class="p">,</span>
