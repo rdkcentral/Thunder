@@ -173,6 +173,10 @@ jobs:
         ${{steps.regexthunder.outputs.first_match}}
         cmake --build ${{matrix.build_type}}/build/Thunder --target install
 
+    - name: Run webserver end-to-end test
+      if: matrix.architecture == 'tests64'
+      run: ctest --test-dir ${{matrix.build_type}}/build/Thunder -R '^Thunder_webserver$' --output-on-failure
+
     - name: Tar files
       if: matrix.shared_libs == 'ON' || matrix.architecture == 'tests64'
       run: tar -czvf ${{matrix.build_type}}${{matrix.architecture == '32' && '_x86' || ''}}.tar.gz ${{matrix.build_type}}
