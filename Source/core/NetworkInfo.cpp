@@ -1305,7 +1305,11 @@ namespace Core {
             _adminLock.Unlock();
         }
         inline uint32_t Exchange(const Netlink& outbound, Netlink& inbound) {
-            return (IsValid() ? _channel->Exchange(outbound, inbound) : ERROR_BAD_REQUEST);
+            uint32_t result = ERROR_BAD_REQUEST;
+            if (IsValid() == true) {
+                result = _channel->Exchange(outbound, inbound);
+            }
+            return (result);
         }
 
     private:
