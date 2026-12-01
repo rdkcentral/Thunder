@@ -1321,7 +1321,7 @@ namespace RPC {
 
                     const auto launchAnnouncement = _announcements.find(id);
 
-                    ASSERT(launchAnnouncement != _announcements.end())
+                    ASSERT(launchAnnouncement != _announcements.end());
 
                     launchAnnouncement->second.CompleteLaunch();
 
