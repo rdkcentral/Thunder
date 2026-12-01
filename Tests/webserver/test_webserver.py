@@ -48,12 +48,12 @@ class WebServerTest(unittest.TestCase):
         }
         config_path = root / "config.json"
         config_path.write_text(json.dumps(config), encoding="utf-8")
-        log = (root / "thunder.log").open("w+")
-        cls.addClassCleanup(log.close)
+        cls.log = (root / "thunder.log").open("w+")
+        cls.addClassCleanup(cls.log.close)
         cls.process = subprocess.Popen(
             [THUNDER, "-c", str(config_path)],
             stdin=subprocess.PIPE,
-            stdout=log,
+            stdout=cls.log,
             stderr=subprocess.STDOUT,
         )
         cls.addClassCleanup(cls.process.stdin.close)
@@ -65,14 +65,23 @@ class WebServerTest(unittest.TestCase):
                 if connection.connect_ex(("127.0.0.1", cls.port)) == 0:
                     return
             time.sleep(0.05)
-        log.seek(0)
-        raise AssertionError("Thunder failed to start:\n" + log.read())
+        cls.log.seek(0)
+        raise AssertionError("Thunder failed to start:\n" + cls.log.read())
 
     @classmethod
     def stop_server(cls):
-        if cls.process.poll() is None:
-            cls.process.terminate()
-        cls.process.wait(timeout=10)
+        try:
+            cls.process.communicate(input=b"Q\n", timeout=10)
+        except subprocess.TimeoutExpired:
+            cls.process.kill()
+            cls.process.communicate(timeout=5)
+            cls.log.seek(0)
+            raise AssertionError("Thunder shutdown timed out:\n" + cls.log.read())
+        if cls.process.returncode != 0:
+            cls.log.seek(0)
+            raise AssertionError(
+                f"Thunder exited with status {cls.process.returncode}:\n" + cls.log.read()
+            )
 
     def get(self, path):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)

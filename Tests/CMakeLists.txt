@@ -17,6 +17,10 @@ if(BUILD_TESTS)
         add_test(NAME Thunder_webserver
             COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/webserver/test_webserver.py $<TARGET_FILE:Thunder>)
         set_tests_properties(Thunder_webserver PROPERTIES TIMEOUT 60)
+        install(PROGRAMS webserver/test_webserver.py
+            DESTINATION ${CMAKE_INSTALL_BINDIR}
+            RENAME Thunder_test_webserver
+            COMPONENT ${NAMESPACE}_Test)
     endif()
 endif()
 
