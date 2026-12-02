@@ -10,13 +10,13 @@ concurrency:
 on:
   workflow_dispatch:
   push:
-    branches: ["R5_3"]
+    branches: ["master", "R*"]
     paths-ignore:
       - 'doc/**'
       - 'docs/**'
       - 'ReleaseNotes/**'
   pull_request:
-    branches: ["R5_3"]
+    branches: ["master", "R*"]
     paths-ignore:
       - 'doc/**'
       - 'docs/**'
@@ -25,6 +25,8 @@ on:
 jobs:
   Thunder:
     uses: ./.github/workflows/Linux build template.yml
+    with:
+      source-repository: ${{ github.repository }}
 
   Test:
     needs: Thunder
@@ -67,17 +69,14 @@ jobs:
     - name: Run test framework smoke test
       run: ${{env.path}} ${{env.lib}} thunder_test_runtime_smoke
 
+
   ThunderInterfaces:
     needs: Thunder
-    uses: rdkcentral/ThunderInterfaces/.github/workflows/Linux build template.yml@R5_3
+    uses: rdkcentral/ThunderInterfaces/.github/workflows/Linux build template.yml@master
 
   ThunderLibraries:
     needs: Thunder
-    uses: WebPlatformForEmbedded/ThunderLibraries/.github/workflows/Linux build template.yml@R5_3
-
-  ThunderPluginActivator:
-    needs: Thunder
-    uses: rdkcentral/ThunderPluginActivator/.github/workflows/Linux build template.yml@main
+    uses: WebPlatformForEmbedded/ThunderLibraries/.github/workflows/Linux build template.yml@main
 
   ThunderPluginActivator:
     needs: Thunder
@@ -85,7 +84,7 @@ jobs:
 
   ThunderClientLibraries:
     needs: ThunderInterfaces
-    uses: rdkcentral/ThunderClientLibraries/.github/workflows/Linux build template.yml@R5_3
+    uses: rdkcentral/ThunderClientLibraries/.github/workflows/Linux build template.yml@master
 
   ThunderExtensions:
     needs: ThunderInterfaces
@@ -93,8 +92,8 @@ jobs:
 
   ThunderNanoServices:
     needs: ThunderInterfaces
-    uses: rdkcentral/ThunderNanoServices/.github/workflows/Linux build template.yml@R5_3
+    uses: rdkcentral/ThunderNanoServices/.github/workflows/Linux build template.yml@master
 
   ThunderNanoServicesRDK:
     needs: ThunderInterfaces
-    uses: WebPlatformForEmbedded/ThunderNanoServicesRDK/.github/workflows/Linux build template.yml@R5_3
+    uses: WebPlatformForEmbedded/ThunderNanoServicesRDK/.github/workflows/Linux build template.yml@master
