@@ -350,42 +350,28 @@ POP_WARNING()
         void* result = nullptr;
 
         if ((options.Locator != nullptr) && (options.ClassName != nullptr)) {
+            std::vector<string> searchPaths;
 
-            const string rootPath = Core::Directory::Normalize(options.SystemRootPath);
+            if (options.LinkerPaths.empty() == false) {
+                searchPaths = PluginHost::Service::BuildLibrarySearchPaths(options.SystemRootPath, options.Locator, options.LinkerPaths);
+            } else {
+                std::vector<string> defaultPaths{ options.PersistentPath, options.SystemPath };
 
-            if (Core::File::IsPathAbsolute(options.Locator) == true) {
-                result = CheckInstance(Core::File::Normalize(rootPath + options.Locator), options);
-            }
-            else if (options.LinkerPaths.empty() == false) {
-                // Linker paths override system paths
-                for (const string& linkerPath : options.LinkerPaths) {
-                    result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + linkerPath) + options.Locator), options);
-
-                    if (result != nullptr) {
-                        break;
-                    }
+                if (options.ExtensionPath.empty() == false) {
+                    defaultPaths.emplace_back(options.ExtensionPath);
                 }
+
+                defaultPaths.emplace_back(options.DataPath);
+                defaultPaths.emplace_back(options.AppPath + _T("Plugins"));
+
+                searchPaths = PluginHost::Service::BuildLibrarySearchPaths(options.SystemRootPath, options.Locator, defaultPaths);
             }
-            else {
-                // System paths
-                result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.PersistentPath) + options.Locator), options);
 
-                if (result == nullptr) {
-                    result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.SystemPath) + options.Locator), options);
+            for (const string& path : searchPaths) {
+                result = CheckInstance(path, options);
 
-                    if (result == nullptr) {
-                        if (options.ExtensionPath.empty() == false) {
-                            result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.ExtensionPath) + options.Locator), options);
-                        }
-
-                        if (result == nullptr) {
-                            result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.DataPath) + options.Locator), options);
-
-                            if (result == nullptr) {
-                                result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.AppPath + _T("Plugins")) + options.Locator), options);
-                            }
-                        }
-                    }
+                if (result != nullptr) {
+                    break;
                 }
             }
         }
