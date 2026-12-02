@@ -369,7 +369,7 @@ namespace Web
     }
 
     // Find the correct file to serve
-    bool MIMETypeAndEncodingForFile(const string path, string& fileToService, MIMETypes& mimeType, EncodingTypes& encoding)
+    bool MIMETypeAndEncodingForFile(const string& path, string& fileToService, MIMETypes& mimeType, EncodingTypes& encoding)
     {
         mimeType = Web::MIME_UNKNOWN;
         bool filePresent = false;
@@ -1319,7 +1319,7 @@ namespace Web
                     parsed = _current->_body->Deserialize(out, static_cast<uint16_t>(sizeof(out) - _zlib.avail_out));
 
                 } while ((_zlib.avail_out == 0) && (_zlibResult == Z_OK));
-            } else if (_zlibResult == static_cast<uint32_t>(~0)) {
+            } else if (_zlibResult == -1) {
                 parsed = _current->_body->Deserialize(stream, maxLength);
             }
         }
@@ -1422,7 +1422,7 @@ namespace Web
                         _zlib.next_in = nullptr;
                         _zlibResult = inflateInit2(&_zlib, 16 + MAX_WBITS);
                     } else {
-                        _zlibResult = static_cast<uint32_t>(~0);
+                        _zlibResult = -1;
                     }
 
                     if (chunked == false) {
@@ -1715,7 +1715,7 @@ namespace Web
                     parsed = _current->_body->Deserialize(out, static_cast<uint16_t>(sizeof(out) - _zlib.avail_out));
 
                 } while ((_zlib.avail_out == 0) && (_zlibResult == Z_OK));
-            } else if (_zlibResult == static_cast<uint32_t>(~0)) {
+            } else if (_zlibResult == -1) {
                 parsed = _current->_body->Deserialize(stream, maxLength);
             }
         }
@@ -1789,7 +1789,7 @@ namespace Web
                         _zlib.next_in = nullptr;
                         _zlibResult = inflateInit2(&_zlib, 16 + MAX_WBITS);
                     } else {
-                        _zlibResult = static_cast<uint32_t>(~0);
+                        _zlibResult = -1;
                     }
 
                     if (hasBody == true) {
