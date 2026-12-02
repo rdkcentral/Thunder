@@ -38,8 +38,8 @@ namespace Core {
             uint32_t result(Core::ERROR_NONE);
 
 #ifdef __POSIX__
-            int uid(-1);
-            int gid(-1);
+            uid_t uid(static_cast<uid_t>(-1));
+            gid_t gid(static_cast<gid_t>(-1));
 
             if (userName.empty() == false) {
                 struct passwd* pwd = ::getpwnam(userName.c_str());
