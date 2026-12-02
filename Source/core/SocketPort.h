@@ -184,6 +184,7 @@ namespace Thunder {
             {
                 return (Identifier(m_RemoteNode));
             }
+            // Only valid when called from within the ReceiveData() callback.
             inline const NodeId& ReceivedNode() const
             {
                 return (m_ReceivedNode);

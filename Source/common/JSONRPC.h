@@ -320,7 +320,7 @@ namespace PluginHost {
                     }
                 }
             }
-            void Event(JSONRPC& parent, const string event, const string& parameter, const SendIfMethod& sendifmethod) {
+            void Event(JSONRPC& parent, const string& event, const string& parameter, const SendIfMethod& sendifmethod) {
                 Destinations::iterator index(_designators.begin());
 
                 while (index != _designators.end()) {
@@ -343,7 +343,7 @@ namespace PluginHost {
                     }
                 }
             }
-            void Event(JSONRPC& parent, const string event, const string& parameter, const SendIfMethodIndexed& sendifmethod) {
+            void Event(JSONRPC& parent, const string& event, const string& parameter, const SendIfMethodIndexed& sendifmethod) {
                 Destinations::iterator index(_designators.begin());
 
                 while (index != _designators.end()) {
@@ -1342,7 +1342,7 @@ namespace PluginHost {
         }
 
     private:
-        void NotifyObservers(const uint32_t channel, const string event, const string& instanceId, const string& client, const string& index, const Status status) const
+        void NotifyObservers(const uint32_t channel, const string& event, const string& instanceId, const string& client, const string& index, const Status status) const
         {
             StatusCallbackMap::const_iterator it = _observers.find(event);
             if (it != _observers.cend()) {
