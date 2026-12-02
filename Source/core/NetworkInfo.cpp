@@ -1240,9 +1240,7 @@ namespace Core {
             , _linkSocket(*this, true)
             , _observers()
         {
-            if (IsValid() == false) {
-                TRACE_L1("NetworkInfo: Failed to open Netlink control socket; Netlink configuration will be unavailable");
-            }
+            ASSERT(IsValid());
 
             // Listen for link updates...
             _linkSocket.Open();
@@ -1305,11 +1303,7 @@ namespace Core {
             _adminLock.Unlock();
         }
         inline uint32_t Exchange(const Netlink& outbound, Netlink& inbound) {
-            uint32_t result = ERROR_BAD_REQUEST;
-            if (IsValid() == true) {
-                result = _channel->Exchange(outbound, inbound);
-            }
-            return (result);
+            return(_channel->Exchange(outbound, inbound));
         }
 
     private:
