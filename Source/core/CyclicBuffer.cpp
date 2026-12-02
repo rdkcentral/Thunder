@@ -43,6 +43,7 @@ namespace Core {
         , _administration(nullptr)
     {
         ASSERT((mode & Core::File::USER_WRITE) != 0);
+
 #ifdef __WINDOWS__
         string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
         _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
@@ -50,7 +51,7 @@ namespace Core {
         _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
 #endif
 
-        if (_buffer.IsValid() == true) {
+        if ((_buffer.IsValid() == true) && (_buffer.Buffer() != nullptr) && (_buffer.Size() > sizeof(struct control))) {
             _administration = reinterpret_cast<struct control*>(_buffer.Buffer());
             _realBuffer = (&(_buffer.Buffer()[sizeof(struct control)]));
 
@@ -110,6 +111,8 @@ namespace Core {
                     _administration->_roundCountModulo = _administration->_roundCountModulo >> 1;
                 }
             }
+        } else if (_buffer.IsValid() == true) {
+            TRACE_L1("CyclicBuffer file must contain a mapped control header and payload");
         }
     }
 
@@ -128,7 +131,9 @@ namespace Core {
             actual_bufferSize = bufferSize <= _buffer.Size() ? bufferSize : 0;
         }
 
-        if ((actual_offset + actual_bufferSize) <= _buffer.Size()) {
+        if ((actual_bufferSize > sizeof(struct control))
+            && (actual_offset <= _buffer.Size())
+            && (actual_bufferSize <= (_buffer.Size() - actual_offset))) {
 #ifdef __WINDOWS__
             string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
             if (actual_offset != 0) {
@@ -202,6 +207,8 @@ namespace Core {
                     _administration->_roundCountModulo = _administration->_roundCountModulo >> 1;
                 }
             }
+        } else {
+            TRACE_L1("CyclicBuffer region must fit within the file and contain a control header and payload");
         }
     }
 

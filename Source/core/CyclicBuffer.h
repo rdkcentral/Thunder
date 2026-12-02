@@ -47,7 +47,9 @@ namespace Core {
         CyclicBuffer(const CyclicBuffer&) = delete;
         CyclicBuffer& operator=(const CyclicBuffer&) = delete;
 
+        // A zero bufferSize opens an existing file, which must contain a control header and payload.
         CyclicBuffer(const string& fileName, const uint32_t mode, const uint32_t bufferSize, const bool overwrite);
+        // bufferSize includes the control header; zero uses the remaining region. Space for payload is required.
         CyclicBuffer(Core::DataElementFile& buffer, const bool initiator, const uint32_t offset, const uint32_t bufferSize, const bool overwrite);
         virtual ~CyclicBuffer();
 

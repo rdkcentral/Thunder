@@ -628,6 +628,95 @@ namespace Core {
             EXPECT_EQ(IsFileExist(fileName.c_str()), false);
         }
     }
+    TEST(Core_CyclicBuffer, ZeroSizeRejectsUndersizedFiles)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::SHAREABLE;
+        const uint32_t headerSize = sizeof(::Thunder::Core::CyclicBuffer::control);
+        const uint32_t fileSizes[] = { 0, headerSize - 1, headerSize };
+
+        for (const uint32_t fileSize : fileSizes) {
+            SCOPED_TRACE(fileSize);
+            const string fileName = "cyclicbuffer_zero_size_file_invalid";
+            ::Thunder::Core::File file(fileName);
+            ASSERT_TRUE(file.Create(mode));
+            ASSERT_TRUE(file.SetSize(fileSize));
+            file.Close();
+
+            ::Thunder::Core::CyclicBuffer buffer(fileName, mode, 0, false);
+            EXPECT_FALSE(buffer.IsValid());
+            buffer.Close();
+        }
+    }
+
+    TEST(Core_CyclicBuffer, ZeroSizeAttachesToExistingBuffer)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::SHAREABLE;
+        const string fileName = "cyclicbuffer_zero_size_file_valid";
+        const uint32_t payloadSize = 16;
+        ::Thunder::Core::CyclicBuffer writer(fileName, mode, payloadSize, false);
+        ASSERT_TRUE(writer.IsValid());
+        const uint8_t input[] = { 1, 2, 3 };
+        ASSERT_EQ(writer.Write(input, sizeof(input)), sizeof(input));
+
+        {
+            ::Thunder::Core::CyclicBuffer reader(fileName, mode, 0, false);
+            ASSERT_TRUE(reader.IsValid());
+            EXPECT_EQ(reader.Size(), payloadSize);
+            uint8_t output[sizeof(input)] = {};
+            EXPECT_EQ(reader.Read(output, sizeof(output)), sizeof(output));
+            EXPECT_EQ(::memcmp(input, output, sizeof(input)), 0);
+        }
+        writer.Close();
+    }
+
+    TEST(Core_CyclicBuffer, Using_DataElementFile_ZeroSizeRejectsInsufficientSpace)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::CREATE | ::Thunder::Core::File::SHAREABLE;
+        const uint32_t offset = sizeof(void*);
+        const uint32_t headerSize = sizeof(::Thunder::Core::CyclicBuffer::control);
+        const uint32_t remainingSizes[] = { 0, headerSize - 1, headerSize };
+
+        for (const bool initiator : { false, true }) {
+            for (const uint32_t remainingSize : remainingSizes) {
+                SCOPED_TRACE(::testing::Message() << "initiator=" << initiator << ", remainingSize=" << remainingSize);
+                ::Thunder::Core::DataElementFile file("cyclicbuffer_zero_size_invalid", mode, offset + remainingSize);
+                ASSERT_TRUE(file.IsValid());
+                ::memset(file.Buffer(), 0xa5, static_cast<size_t>(file.Size()));
+
+                ::Thunder::Core::CyclicBuffer buffer(file, initiator, offset, 0, false);
+                EXPECT_FALSE(buffer.IsValid());
+                for (uint32_t index = 0; index < file.Size(); ++index) {
+                    EXPECT_EQ(file.Buffer()[index], 0xa5) << "Mapped byte " << index;
+                }
+                buffer.Close();
+            }
+        }
+    }
+
+    TEST(Core_CyclicBuffer, Using_DataElementFile_ZeroSizeUsesRemainingSpace)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::CREATE | ::Thunder::Core::File::SHAREABLE;
+        const uint32_t offset = sizeof(void*);
+        const uint32_t payloadSize = 16;
+        ::Thunder::Core::DataElementFile file("cyclicbuffer_zero_size_valid", mode,
+            offset + sizeof(::Thunder::Core::CyclicBuffer::control) + payloadSize);
+        ASSERT_TRUE(file.IsValid());
+
+        ::Thunder::Core::CyclicBuffer buffer(file, true, offset, 0, false);
+        ASSERT_TRUE(buffer.IsValid());
+        EXPECT_EQ(buffer.Size(), payloadSize);
+        const uint8_t input[] = { 1, 2, 3 };
+        uint8_t output[sizeof(input)] = {};
+        EXPECT_EQ(buffer.Write(input, sizeof(input)), sizeof(input));
+        EXPECT_EQ(buffer.Read(output, sizeof(output)), sizeof(output));
+        EXPECT_EQ(::memcmp(input, output, sizeof(input)), 0);
+        buffer.Close();
+    }
+
     TEST(Core_CyclicBuffer, Using_DataElementFile_WithOffset)
     {
         const uint32_t mode =
