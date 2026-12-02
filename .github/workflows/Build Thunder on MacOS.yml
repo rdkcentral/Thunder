@@ -3,16 +3,20 @@ name: Build Thunder on MacOS
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 on:
   workflow_dispatch:
   push:
-    branches: ["master"]
+    branches: ["master", "R*"]
     paths-ignore:
       - 'doc/**'
       - 'docs/**'
       - 'ReleaseNotes/**'
   pull_request:
-    branches: ["master"]
+    branches: ["master", "R*"]
     paths-ignore:
       - 'doc/**'
       - 'docs/**'
@@ -20,7 +24,9 @@ on:
 
 jobs:
   Thunder_MacOS:
-    uses: rdkcentral/Thunder/.github/workflows/MacOS build template.yml@master
+    uses: ./.github/workflows/MacOS build template.yml
+    with:
+      source-repository: ${{ github.repository }}
 
   ThunderInterfaces_MacOS:
     needs: Thunder_MacOS
@@ -29,6 +35,10 @@ jobs:
   ThunderClientLibraries_MacOS:
     needs: ThunderInterfaces_MacOS
     uses: rdkcentral/ThunderClientLibraries/.github/workflows/MacOS build template.yml@master
+
+  ThunderExtensions_MacOS:
+    needs: ThunderInterfaces_MacOS
+    uses: rdkcentral/ThunderExtensions/.github/workflows/MacOS build template.yml@main
 
   ThunderNanoServices_MacOS:
     needs: ThunderInterfaces_MacOS

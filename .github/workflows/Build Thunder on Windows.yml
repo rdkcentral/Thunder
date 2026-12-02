@@ -3,16 +3,20 @@ name: Build Thunder on Windows
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
 on:
   workflow_dispatch:
   push:
-    branches: ["master"]
+    branches: ["master", "R*"]
     paths-ignore:
       - 'doc/**'
       - 'docs/**'
       - 'ReleaseNotes/**'
   pull_request:
-    branches: ["master"]
+    branches: ["master", "R*"]
     paths-ignore:
       - 'doc/**'
       - 'docs/**'
@@ -21,9 +25,8 @@ on:
 env:
   bridge: Thunder\Source\Thunder\bridge.vcxproj
   comProcess: Thunder\Source\ThunderPlugin\comprocess.vcxproj
-  devEnv: C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\devenv.com
   solution: Thunder.sln
-  warningReporting: Thunder\Source\extensions\warningreporting\warningreporting.vcxproj
+  warningReporting: Thunder\Source\addons\warningreporting\warningreporting.vcxproj
 
 jobs:
   Thunder:
@@ -37,19 +40,34 @@ jobs:
     name: Build type - ${{matrix.type}}${{matrix.version}}
     steps:
 # ----- Checkout & DependsOn regex -----
+    - name: Resolve release dependency branch
+      id: release
+      shell: bash
+      env:
+        BUILD_BRANCH: ${{ github.base_ref || github.ref_name }}
+        REF_TYPE: ${{ github.ref_type }}
+      run: |
+        release_ref=
+        if [[ "$REF_TYPE" == 'branch' && "$BUILD_BRANCH" == R* ]]; then
+          release_ref="refs/heads/$BUILD_BRANCH"
+        fi
+        echo "ref=$release_ref" >> "$GITHUB_OUTPUT"
+        echo "Dependency branch: ${release_ref:-repository default}"
+
     - name: Checkout ThunderOnWindows
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         path: ThunderOnWindows
         repository: WebPlatformForEmbedded/ThunderOnWindows
+        ref: ${{ steps.release.outputs.ref }}
 
 # ----- Thunder -----
     - name: Checkout Thunder - default
       if: ${{ !contains(github.event.pull_request.body, '[DependsOn=Thunder:') }}
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         path: ThunderOnWindows/Thunder
-        repository: ${{github.repository_owner}}/Thunder
+        repository: ${{ github.repository }}
 
     - name: Regex Thunder
       if: contains(github.event.pull_request.body, '[DependsOn=Thunder:')
@@ -62,19 +80,20 @@ jobs:
 
     - name: Checkout Thunder - ${{steps.thunder.outputs.first_match}}
       if: contains(github.event.pull_request.body, '[DependsOn=Thunder:')
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         path: ThunderOnWindows/Thunder
-        repository: ${{github.repository_owner}}/Thunder
+        repository: ${{ github.repository }}
         ref: ${{steps.thunder.outputs.first_match}}
     
 # ----- ThunderTools -----
     - name: Checkout ThunderTools - default
       if: ${{ !contains(github.event.pull_request.body, '[DependsOn=ThunderTools:') }}
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         path: ThunderOnWindows/ThunderTools
-        repository: ${{github.repository_owner}}/ThunderTools
+        repository: rdkcentral/ThunderTools
+        ref: ${{ steps.release.outputs.ref }}
  
     - name: Regex ThunderTools
       if: contains(github.event.pull_request.body, '[DependsOn=ThunderTools:')
@@ -87,36 +106,55 @@ jobs:
 
     - name: Checkout ThunderTools - ${{steps.tools.outputs.first_match}}
       if: contains(github.event.pull_request.body, '[DependsOn=ThunderTools:')
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         path: ThunderOnWindows/ThunderTools
-        repository: ${{github.repository_owner}}/ThunderTools
+        repository: rdkcentral/ThunderTools
         ref: ${{steps.tools.outputs.first_match}}
 
 # ----- Other checkouts -----
     - name: Checkout ThunderClientLibraries
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         path: ThunderOnWindows/ThunderClientLibraries
-        repository: ${{github.repository_owner}}/ThunderClientLibraries
+        repository: rdkcentral/ThunderClientLibraries
+        ref: ${{ steps.release.outputs.ref }}
 
     - name: Checkout ThunderInterfaces
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         path: ThunderOnWindows/ThunderInterfaces
-        repository: ${{github.repository_owner}}/ThunderInterfaces
+        repository: rdkcentral/ThunderInterfaces
+        ref: ${{ steps.release.outputs.ref }}
 
     - name: Checkout ThunderNanoServices
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         path: ThunderOnWindows/ThunderNanoServices
-        repository: ${{github.repository_owner}}/ThunderNanoServices
+        repository: rdkcentral/ThunderNanoServices
+        ref: ${{ steps.release.outputs.ref }}
 
     - name: Checkout ThunderNanoServicesRDK
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         path: ThunderOnWindows/ThunderNanoServicesRDK
         repository: WebPlatformForEmbedded/ThunderNanoServicesRDK
+        ref: ${{ steps.release.outputs.ref }}
+
+    - name: Log source revisions
+      shell: bash
+      run: |
+        for repository in \
+          ThunderOnWindows \
+          ThunderOnWindows/Thunder \
+          ThunderOnWindows/ThunderTools \
+          ThunderOnWindows/ThunderClientLibraries \
+          ThunderOnWindows/ThunderInterfaces \
+          ThunderOnWindows/ThunderNanoServices \
+          ThunderOnWindows/ThunderNanoServicesRDK
+        do
+          git -C "$repository" log -1 --format="$repository: %H"
+        done
 
 # ----- Building & uploading artifacts -----
     - name: Install jsonref
@@ -124,12 +162,18 @@ jobs:
 
     - name: Build Thunder
       shell: cmd
-      run: >
+      run: |
+        for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.CoreEditor -property productPath`) do set "VS_PATH=%%i"
+        if not defined VS_PATH (echo ERROR: Visual Studio not found && exit /b 1)
+        
+        set "devEnv=%VS_PATH:.exe=.com%"
+        set "CoreConsole=__CORE_WARNING_REPORTING__"
         cd ThunderOnWindows
-        && set CoreConsole="__CORE_WARNING_REPORTING__"
-        && "%devEnv%" "%solution%" /Build "${{matrix.type}}|x${{matrix.version}}" /Project "%bridge%"
-        && "%devEnv%" "%solution%" /Build "${{matrix.type}}|x${{matrix.version}}" /Project "%comProcess%"
-        && "%devEnv%" "%solution%" /Build "${{matrix.type}}|x${{matrix.version}}" /Project "%warningReporting%"
+        
+        for %%P in ("%bridge%" "%comProcess%" "%warningReporting%") do (
+          "%devEnv%" "%solution%" /Build "${{matrix.type}}|x${{matrix.version}}" /Project %%P
+          if errorlevel 1 exit /b 1
+        )
 
     - name: Tar files
       run: tar -czvf ${{matrix.type}}${{matrix.version}}.tar.gz artifacts
