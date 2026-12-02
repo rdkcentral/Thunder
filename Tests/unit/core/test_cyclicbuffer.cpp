@@ -692,12 +692,45 @@ namespace Core {
                 ::memset(file.Buffer(), 0xa5, static_cast<size_t>(file.Size()));
 
                 ::Thunder::Core::CyclicBuffer buffer(file, initiator, offset, 0, false);
+                // Construction must reject the selected region.
+                EXPECT_FALSE(buffer.IsValid());
+                // Open() must not undo that rejection.
+                EXPECT_FALSE(buffer.Open());
+                EXPECT_FALSE(buffer.IsValid());
+                // A failed attempt must not allow a subsequent Open() to succeed.
+                EXPECT_FALSE(buffer.Open());
                 EXPECT_FALSE(buffer.IsValid());
                 for (uint32_t index = 0; index < file.Size(); ++index) {
                     EXPECT_EQ(file.Buffer()[index], 0xa5) << "Mapped byte " << index;
                 }
                 buffer.Close();
             }
+        }
+    }
+
+    TEST(Core_CyclicBuffer, Using_DataElementFile_OpenRejectsInvalidExplicitRegion)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::CREATE | ::Thunder::Core::File::SHAREABLE;
+        const uint32_t offset = sizeof(void*);
+        const uint32_t headerSize = sizeof(::Thunder::Core::CyclicBuffer::control);
+        const uint32_t fileSize = offset + headerSize + 16;
+        const uint32_t regionSizes[] = { headerSize - 1, headerSize, fileSize };
+
+        for (const uint32_t regionSize : regionSizes) {
+            SCOPED_TRACE(regionSize);
+            ::Thunder::Core::DataElementFile file("cyclicbuffer_invalid_explicit_region", mode, fileSize);
+            ASSERT_TRUE(file.IsValid());
+            ::memset(file.Buffer(), 0xa5, static_cast<size_t>(file.Size()));
+
+            ::Thunder::Core::CyclicBuffer buffer(file, false, offset, regionSize, false);
+            EXPECT_FALSE(buffer.IsValid());
+            EXPECT_FALSE(buffer.Open());
+            EXPECT_FALSE(buffer.IsValid());
+            for (uint32_t index = 0; index < file.Size(); ++index) {
+                EXPECT_EQ(file.Buffer()[index], 0xa5) << "Mapped byte " << index;
+            }
+            buffer.Close();
         }
     }
 
