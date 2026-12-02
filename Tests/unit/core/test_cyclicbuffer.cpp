@@ -645,6 +645,10 @@ namespace Core {
 
             ::Thunder::Core::CyclicBuffer buffer(fileName, mode, 0, false);
             EXPECT_FALSE(buffer.IsValid());
+            EXPECT_FALSE(buffer.Open());
+            EXPECT_FALSE(buffer.IsValid());
+            EXPECT_FALSE(buffer.Open());
+            EXPECT_FALSE(buffer.IsValid());
             buffer.Close();
         }
     }
@@ -663,6 +667,7 @@ namespace Core {
         {
             ::Thunder::Core::CyclicBuffer reader(fileName, mode, 0, false);
             ASSERT_TRUE(reader.IsValid());
+            EXPECT_TRUE(reader.Open());
             EXPECT_EQ(reader.Size(), payloadSize);
             uint8_t output[sizeof(input)] = {};
             EXPECT_EQ(reader.Read(output, sizeof(output)), sizeof(output));

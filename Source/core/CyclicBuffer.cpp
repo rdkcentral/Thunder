@@ -221,10 +221,14 @@ namespace Core {
         bool loaded = (_administration != nullptr);
 
         if (loaded == false) {
-            loaded = _buffer.Load();
-            if (loaded == true) {
-                _realBuffer = (&(_buffer.Buffer()[sizeof(struct control)]));
-                _administration = reinterpret_cast<struct control*>(_buffer.Buffer());
+            if (_buffer.Load() == true) {
+                loaded = (_buffer.Buffer() != nullptr) && (_buffer.Size() > sizeof(struct control));
+                if (loaded == true) {
+                    _realBuffer = (&(_buffer.Buffer()[sizeof(struct control)]));
+                    _administration = reinterpret_cast<struct control*>(_buffer.Buffer());
+                } else {
+                    TRACE_L1("CyclicBuffer file must contain a mapped control header and payload");
+                }
             }
         }
 
