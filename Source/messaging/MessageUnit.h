@@ -427,6 +427,7 @@ namespace WPEFramework {
                         , Reporting()
                         , Assertion()
                         , Telemetry()
+                        , Output(Core::Messaging::OutputMode::HANDLER)
                         , Port(0)
                         , Path(_T("MessageDispatcher"))
                         , Flush(false)
@@ -442,6 +443,7 @@ namespace WPEFramework {
                         Add(_T("reporting"), &Reporting);
                         Add(_T("assertion"), &Assertion);
                         Add(_T("telemetry"), &Telemetry);
+                        Add(_T("output"), &Output);
                         Add(_T("path"), &Path);
                         Add(_T("port"), &Port);
                         Add(_T("flush"), &Flush);
@@ -462,6 +464,7 @@ namespace WPEFramework {
                     Section Reporting;
                     Section Assertion;
                     Section Telemetry;
+                    Core::JSON::EnumType<MessageUnit::OutputMode> Output;
                     Core::JSON::DecUInt16 Port;
                     Core::JSON::String Path;
                     Core::JSON::Boolean Flush;
@@ -565,7 +568,7 @@ namespace WPEFramework {
                     _identifier = identifier;
                     _socketPort = jsonParsed.Port.Value();
                     _mode = (background ? mode::BACKGROUND : 0) | 
-                            (((flushMode != flush::OFF) || (jsonParsed.Flush.Value())) ? mode::DIRECT : 0) | 
+                            (((flushMode != flush::OFF) || (jsonParsed.Flush.Value()) || (jsonParsed.Output.IsSet() && (jsonParsed.Output.Value() != Core::Messaging::OutputMode::HANDLER))) ? mode::DIRECT : 0) |
                             (flushMode == flush::FLUSH_ABBREVIATED ? mode::ABBREVIATED : 0) |
                             (jsonParsed.Error.Value() ? mode::REDIRECT_ERROR : 0) |
                             (jsonParsed.Out.Value() ? mode::REDIRECT_OUT : 0);
@@ -895,6 +898,17 @@ namespace WPEFramework {
 
                         return (*index);
                     };
+
+                    // The global output is the fallback for every message type; section and entry settings override it.
+                    if (config.Output.IsSet() == true) {
+                        for (uint8_t typeValue = static_cast<uint8_t>(Core::Messaging::Metadata::type::TRACING);
+                             typeValue <= static_cast<uint8_t>(Core::Messaging::Metadata::type::TELEMETRY);
+                             ++typeValue) {
+                            Core::Messaging::Metadata wildcard(static_cast<Core::Messaging::Metadata::type>(typeValue), _T(""), _T(""));
+                            Control& entry = findOrEmplace(wildcard);
+                            entry.SetRouting(config.Output.Value());
+                        }
+                    }
 
                     auto applySection = [&](const Config::Section& section, const Core::Messaging::Metadata::type msgType) {
                         if (section.Output.IsSet() == true) {
