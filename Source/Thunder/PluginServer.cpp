@@ -985,7 +985,7 @@ namespace PluginHost {
         _processAdministrator.Open();
         // Load the metadata for the subsystem information..
         if (Configuration().MetadataDiscovery() == false) {
-            SYSLOG(Logging::Startup, (_T("Automatic metadata discovery and plugin versioning is DISABLED!!!")));
+            SYSLOG(Logging::Startup, (_T("Metadata discovery is disabled; subsystem dependencies are taken from the configuration and plugin version information is unavailable.")));
         }
         for (const auto& service : _services)
         {
