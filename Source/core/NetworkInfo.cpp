@@ -1209,7 +1209,7 @@ namespace Core {
                 if (send(_fd, buffer, length, 0) != -1) {
 
                     result = ERROR_GENERAL;
-                    size_t amount;
+                    ssize_t amount;
 
                     while ((result == ERROR_GENERAL) && ((amount = recv(_fd, buffer, sizeof(buffer), 0)) > 0)) {
                         uint16_t handled = inbound.Deserialize(buffer, static_cast<uint16_t>(amount));
@@ -1266,8 +1266,7 @@ namespace Core {
 
         static IPNetworks& Instance()
         {
-            static IPNetworks& _instance = SingletonType<IPNetworks>::Instance();
-            return (_instance);
+            return (SingletonType<IPNetworks>::Instance());
         }
 
     public:

@@ -206,7 +206,7 @@ namespace Plugin {
             Core::TextSegmentIterator index(Core::TextFragment(request.Path, _skipURL, static_cast<uint32_t>(request.Path.length()) - _skipURL), false, '/');
 
             // Always skip the first one, it is an empty part because we start with a '/' if there are more parameters.
-            index.Next();
+            (void)index.Next();
 
             if ( (index.Next() == true) && (index.Current() == _T("Configuration")) ) {
                 request.Body(Core::ProxyType<Web::IBody>(jsonBodyTextFactory.Element()));
@@ -224,7 +224,7 @@ namespace Plugin {
         Core::TextSegmentIterator index(Core::TextFragment(request.Path, _skipURL, static_cast<uint32_t>(request.Path.length()) - _skipURL), false, '/');
 
         // Always skip the first one, it is an empty part because we start with a '/' if there are more parameters.
-        index.Next();
+        (void)index.Next();
 
         // For now, whatever the URL, we will just, on a get, drop all info we have
         if (request.Verb == Web::Request::HTTP_POST) {
@@ -590,16 +590,14 @@ namespace Plugin {
             else {
                 Core::ProxyType<Web::JSONBodyType<PluginHost::Metadata>> response(jsonBodyMetadataFactory.Element());
 
-                Probe::Iterator index(_probe->Instances());
-
-                while (index.Next() == true) {
+                for (const Probe::Instance& instance : _probe->Instances()) {
                     PluginHost::Metadata::Bridge newElement;
-                    newElement.Locator = (*index).URL().Text();
-                    newElement.Latency = (*index).Latency();
-                    if ((*index).Model().empty() == false) {
-                        newElement.Model = (*index).Model();
+                    newElement.Locator = instance.URL().Text();
+                    newElement.Latency = instance.Latency();
+                    if (instance.Model().empty() == false) {
+                        newElement.Model = instance.Model();
                     }
-                    newElement.Secure = (*index).IsSecure();
+                    newElement.Secure = instance.IsSecure();
                     response->Bridges.Add(newElement);
                 }
 
@@ -610,12 +608,12 @@ namespace Plugin {
             PluginHost::ISubSystem* subSystem = _service->SubSystems();
             Core::ProxyType<Web::JSONBodyType<PluginHost::Metadata>> response(jsonBodyMetadataFactory.Element());
 
-            uint8_t index(0);
+            uint8_t idx(0);
             if (subSystem != nullptr) {
-                while (index < PluginHost::ISubSystem::END_LIST) {
-                    PluginHost::ISubSystem::subsystem current(static_cast<PluginHost::ISubSystem::subsystem>(index));
+                while (idx < PluginHost::ISubSystem::END_LIST) {
+                    PluginHost::ISubSystem::subsystem current(static_cast<PluginHost::ISubSystem::subsystem>(idx));
                     response->SubSystems.Add(current, subSystem->IsActive(current));
-                    ++index;
+                    ++idx;
                 }
                 subSystem->Release();
             }
@@ -1221,16 +1219,16 @@ namespace Plugin {
         std::vector<IDiscovery::Data::DiscoveryResult> results;
 
         if (_probe != nullptr) {
-            Probe::Iterator index(_probe->Instances());
-            results.reserve(_probe->Instances().Count());
+            const std::vector<Probe::Instance> partners(_probe->Instances());
+            results.reserve(partners.size());
 
-            while (index.Next() == true) {
+            for (const Probe::Instance& instance : partners) {
                 IDiscovery::Data::DiscoveryResult result;
-                result.Locator = (*index).URL().Text();
-                result.Latency = (*index).Latency();
-                result.Secure = (*index).IsSecure();
-                if ((*index).Model().empty() == false) {
-                    result.Model = (*index).Model();
+                result.Locator = instance.URL().Text();
+                result.Latency = instance.Latency();
+                result.Secure = instance.IsSecure();
+                if (instance.Model().empty() == false) {
+                    result.Model = instance.Model();
                 }
 
                 results.push_back(std::move(result));
@@ -1626,7 +1624,7 @@ namespace Plugin {
     }
 
     Core::hresult Controller::BuildInfo(IMetadata::Data::BuildInfo& buildInfo) const
-    {   
+    {
         #if defined(__WINDOWS__)
             buildInfo.SystemType = IMetadata::Data::BuildInfo::SYSTEM_WINDOWS;
         #elif defined(__LINUX__)
@@ -1670,7 +1668,7 @@ namespace Plugin {
         #ifdef PROCESSCONTAINERS_ENABLED
             extensions |= IMetadata::Data::BuildInfo::PROCESS_CONTAINERS;
         #endif
-        
+
         if (extensions != 0) {
             buildInfo.Extensions = static_cast<IMetadata::Data::BuildInfo::extensiontype>(extensions);
         }
@@ -1688,7 +1686,7 @@ namespace Plugin {
         #endif
 
         buildInfo.InstanceIDBits = (sizeof(Core::instance_id) * 8);
-       
+
         #ifdef __CORE_CRITICAL_SECTION_LOG__
             buildInfo.DeadlockDetection = true;
         #else

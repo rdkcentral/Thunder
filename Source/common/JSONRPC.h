@@ -320,7 +320,7 @@ namespace PluginHost {
                     }
                 }
             }
-            void Event(JSONRPC& parent, const string event, const string& parameter, const SendIfMethod& sendifmethod) {
+            void Event(JSONRPC& parent, const string& event, const string& parameter, const SendIfMethod& sendifmethod) {
                 Destinations::iterator index(_designators.begin());
 
                 while (index != _designators.end()) {
@@ -343,7 +343,7 @@ namespace PluginHost {
                     }
                 }
             }
-            void Event(JSONRPC& parent, const string event, const string& parameter, const SendIfMethodIndexed& sendifmethod) {
+            void Event(JSONRPC& parent, const string& event, const string& parameter, const SendIfMethodIndexed& sendifmethod) {
                 Destinations::iterator index(_designators.begin());
 
                 while (index != _designators.end()) {
@@ -677,6 +677,16 @@ namespace PluginHost {
         {
             _handlers.front().Register<INBOUND, METHOD>(methodName, method);
         }
+        template <typename INBOUND, typename OUTBOUND, typename ERROR, typename METHOD>
+        void RegisterWithError(const string& methodName, const METHOD& method)
+        {
+            _handlers.front().RegisterWithError<INBOUND, OUTBOUND, ERROR, METHOD>(methodName, method);
+        }
+        template <typename INBOUND, typename OUTBOUND, typename ERROR, typename METHOD, typename REALOBJECT>
+        void RegisterWithError(const string& methodName, const METHOD& method, REALOBJECT* objectPtr)
+        {
+            _handlers.front().RegisterWithError<INBOUND, OUTBOUND, ERROR, METHOD, REALOBJECT>(methodName, method, objectPtr);
+        }
         void Register(const string& methodName, const Core::JSONRPC::InvokeFunction& lambda)
         {
             _handlers.front().Register(methodName, lambda);
@@ -810,17 +820,13 @@ namespace PluginHost {
 
             if (method.empty() == false) {
 
-                string callsign;
                 string prefix;
                 string instanceId;
                 string methodName;
                 string index;
 
-                Core::JSONRPC::Message::Split(method, &callsign, nullptr, &prefix, &instanceId, &methodName, &index);
-
+                Core::JSONRPC::Message::Split(method, nullptr, nullptr, &prefix, &instanceId, &methodName, &index);
                 const string realMethod = Core::JSONRPC::Message::Join(prefix, methodName);
-
-                ASSERT((callsign.empty() == true) || (callsign == _callsign));
 
                 result = Core::ERROR_NONE;
                 Core::JSONRPC::Handler* handler(nullptr);
@@ -956,11 +962,11 @@ namespace PluginHost {
 
         Core::hresult Attach(IShell::IConnectionServer::INotification*& sink /* @out */, IShell* service) override
         {
-            ASSERT(_service == nullptr);
             ASSERT(service != nullptr);
 
             _adminLock.Lock();
 
+            ASSERT(_service == nullptr);
             _service = service;
             _service->AddRef();
             _callsign = _service->Callsign();
@@ -1193,6 +1199,15 @@ namespace PluginHost {
 
             message->Designator = designator;
             message->JSONRPC = Core::JSONRPC::Message::DefaultVersion;
+#ifdef __W3C_TRACE_CONTEXT__
+            Core::JobContext& jobContext = Core::JobContext::Instance();
+            if (jobContext.TraceContextW3C().HasTraceParent() == true) {
+                message->traceparent = jobContext.TraceContextW3C().TraceParent();
+            }
+            if (jobContext.TraceContextW3C().HasTraceState() == true) {
+                message->tracestate = jobContext.TraceContextW3C().TraceState();
+            }
+#endif
 
             _service->Submit(channelId, Core::ProxyType<Core::JSON::IElement>(message));
         }
@@ -1327,7 +1342,7 @@ namespace PluginHost {
         }
 
     private:
-        void NotifyObservers(const uint32_t channel, const string event, const string& instanceId, const string& client, const string& index, const Status status) const
+        void NotifyObservers(const uint32_t channel, const string& event, const string& instanceId, const string& client, const string& index, const Status status) const
         {
             StatusCallbackMap::const_iterator it = _observers.find(event);
             if (it != _observers.cend()) {
@@ -1922,7 +1937,7 @@ namespace PluginHost {
     }
 
     template<typename JSONRPCERRORASSESSORTYPE>
-    class EXTERNAL JSONRPCErrorAssessor : public JSONRPC {
+    class EXTERNAL DEPRECATED JSONRPCErrorAssessor : public JSONRPC {
     public:
         JSONRPCErrorAssessor(JSONRPCERRORASSESSORTYPE errorhandler)
             : JSONRPC()
@@ -1946,8 +1961,10 @@ namespace PluginHost {
         JSONRPCERRORASSESSORTYPE _errorhandler;
     };
 
+    PUSH_WARNING(DISABLE_WARNING_DEPRECATED_USE)
+
     template<>
-    class EXTERNAL JSONRPCErrorAssessor<JSONRPCErrorAssessorTypes::StdFunctionCallbackType> : public JSONRPC {
+    class EXTERNAL DEPRECATED JSONRPCErrorAssessor<JSONRPCErrorAssessorTypes::StdFunctionCallbackType> : public JSONRPC {
     public:
         JSONRPCErrorAssessor(const JSONRPCErrorAssessorTypes::StdFunctionCallbackType& errorhandler)
             : JSONRPC()
@@ -1976,6 +1993,8 @@ namespace PluginHost {
     private:
         JSONRPCErrorAssessorTypes::StdFunctionCallbackType _errorhandler;
     };
+
+    POP_WARNING()
 
 #endif // __DISABLE_USE_COMPLEMENTARY_CODE_SET__
 

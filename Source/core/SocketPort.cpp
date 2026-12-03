@@ -272,6 +272,8 @@ namespace Thunder {
 
         inline void DestroySocket(SOCKET& socket)
         {
+            ASSERT(socket != INVALID_SOCKET);
+
 #ifdef __LINUX__
             ::close(socket);
 #endif
@@ -502,11 +504,11 @@ namespace Thunder {
         {
             uint32_t nStatus = Core::ERROR_GENERAL;
 
-            m_ReadBytes = 0;
-            m_SendBytes = 0;
-            m_SendOffset = 0;
-
             if ((m_State.load(Core::memory_order::memory_order_relaxed) & (SocketPort::LINK | SocketPort::OPEN | SocketPort::MONITOR)) == (SocketPort::LINK | SocketPort::OPEN)) {
+
+                m_ReadBytes = 0;
+                m_SendBytes = 0;
+                m_SendOffset = 0;
 
                 if (Initialize() != Core::ERROR_NONE) {
                     nStatus = Core::ERROR_ABORTED;
@@ -524,6 +526,10 @@ namespace Thunder {
             }
             else {
                 ASSERT((m_Socket == INVALID_SOCKET) && (m_State.load(Core::memory_order::memory_order_relaxed) == 0));
+
+                m_ReadBytes = 0;
+                m_SendBytes = 0;
+                m_SendOffset = 0;
 
                 if ((m_SocketType == SocketPort::STREAM) || (m_SocketType == SocketPort::SEQUENCED) || (m_SocketType == SocketPort::RAW)) {
                     if (m_LocalNode.IsValid() == false) {
@@ -609,11 +615,11 @@ namespace Thunder {
                 }
 
             }
-            else if (nStatus != Core::ERROR_ILLEGAL_STATE) {
+            else if ((nStatus != Core::ERROR_ILLEGAL_STATE) && (m_Socket != INVALID_SOCKET)) {
                 // ERROR_ILLEGAL_STATE is returned when the socket is already open and
                 // registered in the ResourceMonitor — destroying it here would corrupt
-                // the monitor's poll array. All other error paths constructed a new
-                // socket that failed before registration and must be cleaned up.
+                // the monitor's poll array.
+                // A socket that failed before registration must be cleaned up.
                 DestroySocket(m_Socket);
             }
             return (nStatus);
@@ -1349,7 +1355,11 @@ namespace Thunder {
             if (m_State != 0) {
                 result = false;
             } else {
-                DestroySocket(m_Socket);
+                // ... Unless listen failed and the socket was never properly created.
+                if (m_Socket != INVALID_SOCKET) {
+                    DestroySocket(m_Socket);
+                }
+
                 ResourceMonitor::Instance().Unregister(*this);
 
                 // Remove socket descriptor for UNIX domain datagram socket.

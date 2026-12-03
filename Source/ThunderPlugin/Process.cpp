@@ -71,6 +71,14 @@ POP_WARNING()
             ~Sink() override = default;
 
         public:
+            void Revoke() {
+                Core::ProxyType<Core::IDispatch> job(_job.Revoke());
+
+                if (job.IsValid()) {
+                    _parent.Revoke(job);
+                    _job.Revoked();
+                }
+            }
             void Dispatch() {
 
                 uint32_t instances = Core::ServiceAdministrator::Instance().Instances();
@@ -137,6 +145,8 @@ POP_WARNING()
 
             // Disable the queue so the minions can stop, even if they are processing and waiting for work..
             Core::WorkerPool::Stop();
+            _sink.Revoke();
+            Core::WorkerPool::WaitForStop();
         }
         void Run()
         {
@@ -183,7 +193,7 @@ POP_WARNING()
             , RemoteChannel(nullptr)
             , InterfaceId(Core::IUnknown::ID)
             , Version(~0)
-            , Exchange(0)
+            , ConnectionId(0)
             , PersistentPath()
             , SystemPath()
             , ExtensionPath()
@@ -209,7 +219,7 @@ POP_WARNING()
         const TCHAR* RemoteChannel;
         uint32_t InterfaceId;
         uint32_t Version;
-        uint32_t Exchange;
+        uint32_t ConnectionId;
         string PersistentPath;
         string SystemPath;
         string ExtensionPath;
@@ -299,7 +309,7 @@ POP_WARNING()
                 Version = Core::NumberType<uint32_t>(Core::TextFragment(argument)).Value();
                 break;
             case 'x':
-                Exchange = Core::NumberType<uint32_t>(Core::TextFragment(argument)).Value();
+                ConnectionId = Core::NumberType<uint32_t>(Core::TextFragment(argument)).Value();
                 break;
             case 't':
                 Threads = Core::NumberType<uint8_t>(Core::TextFragment(argument)).Value();
@@ -340,42 +350,28 @@ POP_WARNING()
         void* result = nullptr;
 
         if ((options.Locator != nullptr) && (options.ClassName != nullptr)) {
+            std::vector<string> searchPaths;
 
-            const string rootPath = Core::Directory::Normalize(options.SystemRootPath);
+            if (options.LinkerPaths.empty() == false) {
+                searchPaths = PluginHost::Service::BuildLibrarySearchPaths(options.SystemRootPath, options.Locator, options.LinkerPaths);
+            } else {
+                std::vector<string> defaultPaths{ options.PersistentPath, options.SystemPath };
 
-            if (Core::File::IsPathAbsolute(options.Locator) == true) {
-                result = CheckInstance(Core::File::Normalize(rootPath + options.Locator), options);
-            }
-            else if (options.LinkerPaths.empty() == false) {
-                // Linker paths override system paths
-                for (const string& linkerPath : options.LinkerPaths) {
-                    result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + linkerPath) + options.Locator), options);
-
-                    if (result != nullptr) {
-                        break;
-                    }
+                if (options.ExtensionPath.empty() == false) {
+                    defaultPaths.emplace_back(options.ExtensionPath);
                 }
+
+                defaultPaths.emplace_back(options.DataPath);
+                defaultPaths.emplace_back(options.AppPath + _T("Plugins"));
+
+                searchPaths = PluginHost::Service::BuildLibrarySearchPaths(options.SystemRootPath, options.Locator, defaultPaths);
             }
-            else {
-                // System paths
-                result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.PersistentPath) + options.Locator), options);
 
-                if (result == nullptr) {
-                    result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.SystemPath) + options.Locator), options);
+            for (const string& path : searchPaths) {
+                result = CheckInstance(path, options);
 
-                    if (result == nullptr) {
-                        if (options.ExtensionPath.empty() == false) {
-                            result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.ExtensionPath) + options.Locator), options);
-                        }
-
-                        if (result == nullptr) {
-                            result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.DataPath) + options.Locator), options);
-
-                            if (result == nullptr) {
-                                result = CheckInstance((Core::Directory::Normalize(options.SystemRootPath + options.AppPath + _T("Plugins")) + options.Locator), options);
-                            }
-                        }
-                    }
+                if (result != nullptr) {
+                    break;
                 }
             }
         }
@@ -516,7 +512,7 @@ public:
 
         _server = (Core::ProxyType<RPC::CommunicatorClient>::Create(remoteNode, Core::ProxyType<Core::IIPCServer>(_engine)));
     }
-    void Run(const string& pathName, const uint32_t interfaceId, void* base, const uint32_t sequenceId)
+    void Run(const string& pathName, const uint32_t interfaceId, void* base, const uint32_t connectionId)
     {
         uint32_t result;
         uint32_t waitTime (RPC::CommunicationTimeOut != Core::infinite ? 2 * RPC::CommunicationTimeOut : RPC::CommunicationTimeOut);
@@ -541,7 +537,7 @@ public:
             }
         }
  
-        if ((result = _server->Open(waitTime, interfaceId, base, sequenceId)) == Core::ERROR_NONE) {
+        if ((result = _server->Open(waitTime, interfaceId, base, connectionId)) == Core::ERROR_NONE) {
             TRACE_L1("Process up and running: %d.", Core::ProcessInfo().Id());
             _engine->Run();
         } else {
@@ -605,13 +601,13 @@ int main(int argc, char** argv)
         ::setvbuf(stdout, NULL, _IONBF, 0);
     }
 
-    if ((options.RequestUsage() == true) || (options.Locator == nullptr) || (options.ClassName == nullptr) || (options.RemoteChannel == nullptr) || (options.Exchange == 0)) {
+    if ((options.RequestUsage() == true) || (options.Locator == nullptr) || (options.ClassName == nullptr) || (options.RemoteChannel == nullptr) || (options.ConnectionId == 0)) {
         printf("Process [-h] \n");
         printf("         -l <locator>\n");
         printf("         -c <classname>\n");
         printf("         -C <callsign>\n");
         printf("         -r <communication channel>\n");
-        printf("         -x <eXchange identifier>\n");
+        printf("         -x <connection identifier>\n");
         printf("        [-i <interface ID>]\n");
         printf("        [-t <thread count>\n");
         printf("        [-V <version>]\n");
@@ -669,8 +665,8 @@ int main(int argc, char** argv)
             NULL, true, -1);
         #endif
 
-        // Any remote connection that will be spawned from here, will have this ExchangeId as its parent ID.
-        string parentInfo(Core::NumberType<uint32_t>(options.Exchange).Text());
+        // Any process spawned from here that connects over COM-RPC, reports the connection id of this process as its parent.
+        string parentInfo(Core::NumberType<uint32_t>(options.ConnectionId).Text());
 
         if (callsign.empty() == false) {
             parentInfo += ("," + callsign);
@@ -690,11 +686,11 @@ int main(int argc, char** argv)
 
         Core::NodeId remoteNode(options.RemoteChannel);
 
-        TRACE_L1("Opening a message file with ID: [%d].", options.Exchange);
+        TRACE_L1("Opening a message file with ID: [%d].", options.ConnectionId);
 
 #ifdef __CORE_MESSAGING__
         // Due to the LXC container support all ID's get mapped. For the MessageBuffer, use the host given ID.
-        Messaging::MessageUnit::Instance().Open(options.Exchange);
+        Messaging::MessageUnit::Instance().Open(options.ConnectionId);
 #endif
 
         if (remoteNode.IsValid()) {
@@ -717,7 +713,7 @@ int main(int argc, char** argv)
             if ((base = Process::AcquireInterfaces(options)) != nullptr) {
 
                 TRACE_L1("Allright time to start running");
-                process.Run(options.ProxyStubPath, options.InterfaceId, base, options.Exchange);
+                process.Run(options.ProxyStubPath, options.InterfaceId, base, options.ConnectionId);
             }
         }
 

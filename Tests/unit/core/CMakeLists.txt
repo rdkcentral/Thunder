@@ -43,6 +43,7 @@ add_executable(${TEST_RUNNER_NAME}
    test_jsonobject.cpp
    test_jsonparser.cpp
    test_jsonrpc_handler.cpp
+   test_jsonrpc_richerror.cpp
    test_jsonstring.cpp
    test_keyvalue.cpp
    test_library.cpp
@@ -70,6 +71,7 @@ add_executable(${TEST_RUNNER_NAME}
    test_sharedbuffer.cpp
    test_singleton.cpp
    test_socketport.cpp
+   test_socketserver.cpp
    test_socketstreamjson.cpp
    test_socketstreamtext.cpp
    test_statetrigger.cpp
@@ -88,6 +90,7 @@ add_executable(${TEST_RUNNER_NAME}
    test_weblinkjson.cpp
    test_weblinktext.cpp
    test_websocketjson.cpp
+   test_websocketprotocol.cpp
    test_websockettext.cpp
    test_workerpool.cpp
    test_xgetopt.cpp
@@ -131,6 +134,7 @@ add_executable(${TEST_RUNNER_NAME}
    test_jsonobject.cpp
    test_jsonparser.cpp
    test_jsonrpc_handler.cpp
+   test_jsonrpc_richerror.cpp
    test_jsonstring.cpp
    test_keyvalue.cpp
    test_library.cpp
@@ -152,6 +156,7 @@ add_executable(${TEST_RUNNER_NAME}
    test_rectangle.cpp
    test_semaphore.cpp
    test_singleton.cpp
+   test_socketserver.cpp
    test_statetrigger.cpp
    test_stopwatch.cpp
    test_synchronize.cpp
@@ -174,6 +179,11 @@ set_source_files_properties(test_systeminfo.cpp PROPERTIES COMPILE_OPTIONS "-fex
 target_compile_definitions(${TEST_RUNNER_NAME}
    PRIVATE BUILD_DIR=\"${CMAKE_CURRENT_BINARY_DIR}\"
 )
+
+if(COMRPC_ABORT_ON_TIMEOUT)
+    target_compile_definitions(${TEST_RUNNER_NAME}
+        PRIVATE COMRPC_ABORT_ON_TIMEOUT)
+endif()
 
 if (APPLE)
     set(GTEST_LIBRARY GTest::gtest GTest::gtest_main)

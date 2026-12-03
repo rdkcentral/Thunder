@@ -100,9 +100,10 @@ namespace Controller {
         virtual Core::hresult Persist(const Core::OptionalType<string>& callsign = {}) = 0;
 
         // @brief Restores configuration back to default
-        // @details If callsign is not provided, configuration for all plugins is restored to default.
-        //          If callsign is provided but empty, only the Controller configuration is restored.
-        //          If callsign is provided with a specific value, only that plugin's configuration is restored.
+        // @details If callsign is not provided, persisted configuration overrides for all plugins are removed.
+        //          If callsign is provided but empty, only the Controller's overrides are removed.
+        //          If callsign is provided with a specific value, only that plugin's overrides are removed.
+        //          Running configuration is unchanged; restart Thunder to load the default configuration.
         // @param callsign: Plugin callsign to restore (omit for all plugins, empty string for Controller only)
         virtual Core::hresult Restore(const Core::OptionalType<string>& callsign = {}) = 0;
 
@@ -184,6 +185,7 @@ namespace Controller {
         //          In a Hibernated state the plugin will not respond to any JSON-RPC requests.
         // @param timeout: Allowed time
         // @retval ERROR_INPROC The plugin is running in-process and thus cannot be hibernated
+        // @retval ERROR_NOT_SUPPORTED The service does not support hibernation
         virtual Core::hresult Hibernate(const string& callsign, const uint32_t timeout) = 0;
 
         // @brief Suspends a plugin

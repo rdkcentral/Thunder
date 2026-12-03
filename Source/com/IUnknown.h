@@ -127,7 +127,29 @@ namespace ProxyStub {
 
                 ASSERT(handler != nullptr);
 
+#ifdef __W3C_TRACE_CONTEXT__
+
+                string traceParent;
+                string traceState;
+
+                message->Parameters().TraceContext(traceParent, traceState);
+                Core::JobContext& context = Core::JobContext::Instance();
+                context.TraceContextW3C().ClearTraceContext();
+                if (traceParent.empty() == false) {
+                    context.TraceContextW3C().TraceParent(std::move(traceParent));   
+                }
+                if (traceState.empty() == false) {
+                    context.TraceContextW3C().TraceState(std::move(traceState));
+                }
+
+#endif
                 handler(channel, message);
+
+#ifdef __W3C_TRACE_CONTEXT__
+
+                context.TraceContextW3C().ClearTraceContext();
+#endif
+
             } else {
                 // if we get here, the message was already checked for validness, so just log the error with the interface id
                 SYSLOG(Logging::Error, (_T("COMRPC received Invoke message with invalid method index , interface ID [%u]"), message->Parameters().InterfaceId()));
@@ -250,7 +272,7 @@ namespace ProxyStub {
 
                         if (result != Core::ERROR_NONE) {
                             if (result == Core::ERROR_TIMEDOUT) {
-                                Shutdown();
+                                TimedOut(_interfaceId, static_cast<uint8_t>(UnknownStub::StubMethodsIndexType::RELEASE), true);
                             }
                             SYSLOG(Logging::Error, (_T("Could not remote release the Proxy for Interface [0x%X]"), message->Parameters().InterfaceId()));
                         }
@@ -285,15 +307,21 @@ namespace ProxyStub {
         {
             void* result = nullptr;
             Core::ProxyType<RPC::InvokeMessage> message(RPC::Administrator::Instance().Message());
+            message->Parameters().Set(_implementation, _interfaceId, static_cast<uint8_t>(UnknownStub::StubMethodsIndexType::QUERYINTERFACE));
             RPC::Data::Frame::Writer parameters(message->Parameters().Writer());
 
-            message->Parameters().Set(_implementation, _interfaceId, static_cast<uint8_t>(UnknownStub::StubMethodsIndexType::QUERYINTERFACE));
             parameters.Number<uint32_t>(id);
 
             _adminLock.Lock();
 
-            if ((_channel.IsValid() == false) || (_channel->Invoke(message, RPC::CommunicationTimeOut) != Core::ERROR_NONE)) {
+            uint32_t outcome = Core::ERROR_UNAVAILABLE;
+
+            if ((_channel.IsValid() == false) || ((outcome = _channel->Invoke(message, RPC::CommunicationTimeOut)) != Core::ERROR_NONE)) {
                 _adminLock.Unlock();
+
+                if (outcome == Core::ERROR_TIMEDOUT) {
+                    TimedOut(_interfaceId, static_cast<uint8_t>(UnknownStub::StubMethodsIndexType::QUERYINTERFACE), false);
+                }
             }
             else {
                 RPC::Data::Frame::Reader response(message->Response().Reader());
@@ -350,8 +378,16 @@ namespace ProxyStub {
         inline Core::ProxyType<RPC::InvokeMessage> Message(const uint8_t methodId) const
         {
             Core::ProxyType<RPC::InvokeMessage> message(RPC::Administrator::Instance().Message());
+#ifndef __W3C_TRACE_CONTEXT__
 
             message->Parameters().Set(_implementation, _interfaceId, methodId + 3);
+
+#else
+            Core::JobContext& context = Core::JobContext::Instance();
+
+            message->Parameters().Set(_implementation, _interfaceId, methodId + 3, context.TraceContextW3C().HasTraceParent() == true ? &context.TraceContextW3C().TraceParent() : nullptr, context.TraceContextW3C().HasTraceState() == true ? &context.TraceContextW3C().TraceState() : nullptr);
+
+#endif
 
             return (message);
         }
@@ -481,7 +517,9 @@ namespace ProxyStub {
             return(succeeded);
         }
 
-        void Shutdown() const;
+        // Reports a call that did not get a response in time and, if requested, drops the channel so a late
+        // response can not be mistaken for the response of a subsequent call.
+        void TimedOut(const uint32_t interfaceId, const uint32_t methodId, const bool disconnect) const;
 
     private:
         mutable Core::CriticalSection _adminLock;
