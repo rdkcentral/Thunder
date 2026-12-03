@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+#include <chrono>
 #include <thread>
 
 #include <gtest/gtest.h>
@@ -988,6 +989,16 @@ namespace Core {
         {
             return _job.IsIdle();
         }
+        bool WaitUntilIdle(const uint32_t waitTime)
+        {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(waitTime);
+
+            while ((IsIdle() == false) && (std::chrono::steady_clock::now() < deadline)) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+
+            return IsIdle();
+        }
 
     public:
         void Dispatch()
@@ -1294,11 +1305,11 @@ namespace Core {
             }
             if (isCanceledJob == true) {
                 EXPECT_EQ(jobs[i]->WaitForEvent(MaxJobWaitTime * 3), ::Thunder::Core::ERROR_TIMEDOUT);
+                EXPECT_EQ(jobs[i]->IsIdle(), true);
             } else {
                 EXPECT_EQ(jobs[i]->WaitForEvent(MaxJobWaitTime * 4), ::Thunder::Core::ERROR_NONE);
-                usleep(100);
+                EXPECT_TRUE(jobs[i]->WaitUntilIdle(MaxJobWaitTime));
             }
-            EXPECT_EQ(jobs[i]->IsIdle(), true);
         }
 
         uint8_t totalRuns = 0;

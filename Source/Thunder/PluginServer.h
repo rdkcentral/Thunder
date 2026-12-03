@@ -33,10 +33,11 @@
 
 #define MAX_EXTERNAL_WAITS 2000 /* Wait for 2 Seconds */
 
+#ifdef HIBERNATE_SUPPORT_ENABLED
 #ifndef HIBERNATE_WAKEUP_TIMEOUT
 #define HIBERNATE_WAKEUP_TIMEOUT 10000 /* ms */
 #endif
-
+#endif // HIBERNATE_SUPPORT_ENABLED
 
 namespace Thunder {
 
@@ -918,7 +919,7 @@ namespace PluginHost {
             template <typename CLASSTYPE>
             inline CLASSTYPE* ClassType()
             {
-                return (_handler != nullptr ? dynamic_cast<CLASSTYPE*>(_handler) : nullptr);
+                return (dynamic_cast<CLASSTYPE*>(_handler));
             }
             inline bool WebRequestSupported() const
             {
@@ -1015,7 +1016,7 @@ namespace PluginHost {
                     result = _unavailableHandler;
                 } else if (IsWebServerRequest(request.Path) == true) {
                     result = IFactories::Instance().Response();
-                    FileToServe(request.Path, *result, false);
+                    FileToServe(request, *result, false);
                 } else if (request.Verb == Web::Request::HTTP_OPTIONS) {
 
                     result = IFactories::Instance().Response();
@@ -1074,17 +1075,19 @@ namespace PluginHost {
                 Lock();
 
                 if ( (_jsonrpc == nullptr) || (IsActive() == false) ) {
-                    bool isHibernated = IsHibernated();
+#ifdef HIBERNATE_SUPPORT_ENABLED
+                    const bool isHibernated = IsHibernated();
+#endif
                     Unlock();
 
                     response = Core::ProxyType<Core::JSONRPC::Message>(IFactories::Instance().JSONRPC());
-                    if (isHibernated == true) {
-                        response->Error.SetError(Core::ERROR_HIBERNATED);
-                    }
-                    else {
-                        response->Error.SetError(Core::ERROR_UNAVAILABLE);
-                    }
                     response->Id = message.Id;
+
+#ifdef HIBERNATE_SUPPORT_ENABLED
+                    response->Error.SetError(isHibernated == true? Core::ERROR_HIBERNATED : Core::ERROR_UNAVAILABLE);
+#else
+                    response->Error.SetError(Core::ERROR_UNAVAILABLE);
+#endif
                 }
                 else {
                     Unlock();
@@ -1492,46 +1495,24 @@ namespace PluginHost {
             }
 
         private:
-            uint32_t Wakeup(const uint32_t timeout = HIBERNATE_WAKEUP_TIMEOUT);
 
-            #ifdef HIBERNATE_SUPPORT_ENABLED
+#ifdef HIBERNATE_SUPPORT_ENABLED
+            uint32_t Wakeup(const uint32_t timeout = HIBERNATE_WAKEUP_TIMEOUT);
             uint32_t HibernateChildren(const pid_t parentPID, const uint32_t timeout);
             uint32_t WakeupChildren(const pid_t parentPID, const uint32_t timeout);
-            #endif
+#endif
 
         public: // do not restrict visibility for a virtual in a derived class
 
             RPC::IStringIterator* GetLibrarySearchPaths(const string& locator) const override
             {
-                std::vector<string> searchPaths;
+                const std::vector<string>& configuredPaths = _administrator.Configuration().LinkerPluginPaths();
+                const std::vector<string> defaultPaths{ DataPath(), PersistentPath(), SystemPath(), PluginPath() };
+                const std::vector<string>& roots = (configuredPaths.empty() == false ? configuredPaths : defaultPaths);
+                std::vector<string> searchPaths(PluginHost::Service::BuildLibrarySearchPaths(PluginHost::Service::Configuration().SystemRootPath, locator, roots));
 
-                const string normalized(Core::File::Normalize(locator));
-                const string rootPath(Core::Directory::Normalize(PluginHost::Service::Configuration().SystemRootPath));
-
-                ASSERT_VERBOSE((normalized.empty() == locator.empty()), "path normalization failed");
-                ASSERT_VERBOSE((rootPath.empty() == PluginHost::Service::Configuration().SystemRootPath.Value().empty()), "path normalization failed");
-
-                if (normalized.empty() == false)  {
-                    if (Core::File::IsPathAbsolute(locator) == true) {
-                        searchPaths.push_back(Core::File::Normalize(rootPath + normalized));
-                    }
-                    else {
-                        const std::vector<string>& linkerPaths = _administrator.Configuration().LinkerPluginPaths();
-
-                        if (linkerPaths.empty() == false) {
-                            // override system paths
-                            for (const string& path : linkerPaths) {
-                                searchPaths.push_back(Core::Directory::Normalize(rootPath + path) + normalized);
-                            }
-                        }
-                        else {
-                            // system configured paths
-                            searchPaths.push_back(Core::Directory::Normalize(rootPath + DataPath()) + normalized);
-                            searchPaths.push_back(Core::Directory::Normalize(rootPath + PersistentPath()) + normalized);
-                            searchPaths.push_back(Core::Directory::Normalize(rootPath + SystemPath()) + normalized);
-                            searchPaths.push_back(Core::Directory::Normalize(rootPath + PluginPath()) + normalized);
-                        }
-                    }
+                if ((locator.empty() == false) && (searchPaths.empty() == true)) {
+                    SYSLOG(Logging::Error, (_T("Rejected plugin locator outside configured library search paths: '%s'"), locator.c_str()));
                 }
 
                 return (Core::ServiceType<RPC::StringIterator>::Create<RPC::IStringIterator>(searchPaths));
@@ -1818,15 +1799,15 @@ namespace PluginHost {
 
             RPC::IStringIterator* GetLibrarySearchPaths(const string& locator) const override
             {
-                // we allow all paths for normal plugins but also extensions. Extensions are not secure by definition (anybody who can put a file into a folder and change some configuration can make ny plugin to be an extension). But it is good enough
-                // and one could make a plugin locator point direclty to the extension folder if needed, but okay it will at least not work out of the box
+                // Without an explicit allow-list, search the extension roots before the normal service roots.
+                // Configured linker plugin paths override all implicit roots, including extension roots.
 
                 std::vector<string> searchPaths;
 
-                const string normalized(Core::File::Normalize(locator));
-                const string rootPath(Core::Directory::Normalize(PluginHost::Service::Configuration().SystemRootPath));
-                searchPaths.push_back(Core::Directory::Normalize(rootPath + ExtensionPath()) + normalized);
-                searchPaths.push_back(Core::Directory::Normalize(rootPath + Administrator().Configuration().AppPath() + _T("Extensions/")) + normalized);
+                if (Administrator().Configuration().LinkerPluginPaths().empty() == true) {
+                    const std::vector<string> extensionPaths{ ExtensionPath(), Administrator().Configuration().AppPath() + _T("Extensions/") };
+                    searchPaths = PluginHost::Service::BuildLibrarySearchPaths(PluginHost::Service::Configuration().SystemRootPath, locator, extensionPaths);
+                }
 
                 RPC::IStringIterator* paths = Service::GetLibrarySearchPaths(locator);
 
@@ -2652,18 +2633,18 @@ namespace PluginHost {
 
                 // checks duplicate for new callsign notifier
                 template <typename... Args>
-                bool ConsideredDuplicate(Args&&... args) const
+                bool ConsideredDuplicate(const Args&... args) const
                 {
                     bool duplicate = true;
                     switch (_type) {
                     case Type::ALL:
-                        duplicate = _allnotifier.ConsideredDuplicate(std::forward<Args>(args)...);
+                        duplicate = _allnotifier.ConsideredDuplicate(args...);
                         break;
                     case Type::CALLSIGN:
-                        duplicate = _callsignnotifier.ConsideredDuplicate(std::forward<Args>(args)...);
+                        duplicate = _callsignnotifier.ConsideredDuplicate(args...);
                         break;
                     case Type::INTERFACE:
-                        duplicate = _interfacenotifier.ConsideredDuplicate(std::forward<Args>(args)...);
+                        duplicate = _interfacenotifier.ConsideredDuplicate(args...);
                         break;
                     default:
                         ASSERT(false);
@@ -2765,7 +2746,7 @@ namespace PluginHost {
                 {
                     _notificationLock.Lock();
 
-                    bool allowed = RegistrationAllowed(notification, std::forward<Args>(args)...);
+                    bool allowed = RegistrationAllowed(notification, args...);
 
                     ASSERT(allowed == true);
 
@@ -2892,12 +2873,12 @@ namespace PluginHost {
 
             private:
                 template <typename... Args>
-                bool RegistrationAllowed(NOTIFICATION* notification, Args&&... args) const
+                bool RegistrationAllowed(NOTIFICATION* notification, const Args&... args) const
                 {
                     bool notallowed = false; 
                     auto range = _notifiers.equal_range(notification);
                     for (auto it = range.first; it != range.second; ++it) {
-                        notallowed = it->second.ConsideredDuplicate(std::forward<Args>(args)...);
+                        notallowed = it->second.ConsideredDuplicate(args...);
                         if (notallowed == true) {
                             break;
                         }
@@ -3889,10 +3870,12 @@ namespace PluginHost {
             {
                 _notifiers.Notify(callsign, entry, &PluginHost::IPlugin::INotification::CancelableUnavailable);
             }
+#ifdef HIBERNATE_SUPPORT_ENABLED
             void Hibernated(const string& callsign, PluginHost::IShell* entry)
             {
                 _extendedNotifiers.Notify(callsign, entry, &PluginHost::IPlugin::INotificationExtended::CancelableHibernated);
             }
+#endif // HIBERNATE_SUPPORT_ENABLED
             void Destroyed(const string& callsign, PluginHost::IShell* entry)
             {
                 _extendedNotifiers.Notify(callsign, entry, &PluginHost::IPlugin::INotificationExtended::CancelableDestroyed);
@@ -4806,9 +4789,9 @@ namespace PluginHost {
                                     message->Error.Text = _T("Incomplete JSON send");
                                 }
                                 else {
-                                    uint32_t id = message->Id.Value();
+                                    uint32_t id_ = message->Id.Value();
                                     message->Clear();
-                                    message->Id = id;
+                                    message->Id = id_;
                                     message->Error.Text = _T("Incomplete JSON send");
                                 }
 
