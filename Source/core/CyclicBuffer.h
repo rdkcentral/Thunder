@@ -292,6 +292,8 @@ namespace Core {
         };
 
         Core::DataElementFile _buffer;
+        // Caller-supplied mappings must not be remapped during retries.
+        const bool _ownsBuffer;
         const uint32_t _bufferOffset;
         const uint32_t _bufferSize;
         uint8_t* _realBuffer;

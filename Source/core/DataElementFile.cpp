@@ -106,6 +106,13 @@ namespace Core {
         return (available);
     }
 
+    void DataElementFile::Unload()
+    {
+        Close();
+        m_File.Close();
+        DataElement::operator=(DataElement());
+    }
+
 #ifdef __WINDOWS__
     void DataElementFile::OpenMemoryMappedFile(uint32_t requiredSize)
     {

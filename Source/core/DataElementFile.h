@@ -108,6 +108,7 @@ namespace Core {
             return (closed);
         }
         bool Load();
+        void Unload();
         void Sync();
 
     protected:

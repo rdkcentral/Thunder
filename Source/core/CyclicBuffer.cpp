@@ -38,6 +38,7 @@ namespace Core {
               fileName,
               (bufferSize == 0 ? (mode & (~File::CREATE)) : (mode | File::CREATE)),
               (bufferSize == 0 ? 0 : (bufferSize + sizeof(const control))))
+        , _ownsBuffer(true)
         , _bufferOffset(0)
         , _bufferSize(0)
         , _realBuffer(nullptr)
@@ -120,6 +121,7 @@ namespace Core {
 
     CyclicBuffer::CyclicBuffer(Core::DataElementFile& buffer, const bool initiator, const uint32_t offset, const uint32_t bufferSize, const bool overwrite)
         : _buffer(buffer)
+        , _ownsBuffer(false)
         , _bufferOffset(RoundUp(offset, sizeof(void*)))
         , _bufferSize(bufferSize)
         , _realBuffer(nullptr)
@@ -223,6 +225,10 @@ namespace Core {
         bool loaded = (_administration != nullptr);
 
         if (loaded == false) {
+            if (_ownsBuffer == true) {
+                _buffer.Unload();
+            }
+
             if (_buffer.Load() == true) {
                 const uint64_t available = (_bufferOffset <= _buffer.Size() ? _buffer.Size() - _bufferOffset : 0);
                 const uint64_t regionSize = (_bufferSize == 0 ? available : _bufferSize);
