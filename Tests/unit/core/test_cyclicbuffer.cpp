@@ -645,10 +645,13 @@ namespace Core {
 
             ::Thunder::Core::CyclicBuffer buffer(fileName, mode, 0, false);
             EXPECT_FALSE(buffer.IsValid());
+            EXPECT_EQ(FileSize(fileName.c_str()), fileSize);
             EXPECT_FALSE(buffer.Open());
             EXPECT_FALSE(buffer.IsValid());
+            EXPECT_EQ(FileSize(fileName.c_str()), fileSize);
             EXPECT_FALSE(buffer.Open());
             EXPECT_FALSE(buffer.IsValid());
+            EXPECT_EQ(FileSize(fileName.c_str()), fileSize);
             buffer.Close();
         }
     }

@@ -118,12 +118,9 @@ namespace Core {
     {
         if (requiredSize > 0) {
             DWORD flags = ((m_Flags & File::USER_WRITE) != 0 ? PAGE_READWRITE : PAGE_READONLY);
-            SYSTEM_INFO systemInfo;
-            ::GetSystemInfo(&systemInfo);
-            uint32_t mapSize = ((((requiredSize - 1) / systemInfo.dwPageSize) + 1) * systemInfo.dwPageSize);
 
-            // Open the file in MM mode as one element.
-            m_MemoryMappedFile = ::CreateFileMapping(m_File, nullptr, flags, 0, mapSize, nullptr);
+            // A page-rounded mapping size would extend writable files.
+            m_MemoryMappedFile = ::CreateFileMapping(m_File, nullptr, flags, 0, requiredSize, nullptr);
 
             if (m_MemoryMappedFile == nullptr) {
                 DWORD value = GetLastError();
@@ -131,10 +128,10 @@ namespace Core {
             } else {
                 flags = ((m_Flags & File::USER_READ) != 0 ? FILE_MAP_READ : 0) | ((m_Flags & File::USER_WRITE) != 0 ? FILE_MAP_WRITE : 0);
 
-                void* newBuffer = (::MapViewOfFile(m_MemoryMappedFile, flags, 0, 0, mapSize));
+                void* newBuffer = (::MapViewOfFile(m_MemoryMappedFile, flags, 0, 0, requiredSize));
 
                 if (newBuffer != nullptr) {
-                    UpdateCache(0, static_cast<uint8_t*>(newBuffer), requiredSize, mapSize);
+                    UpdateCache(0, static_cast<uint8_t*>(newBuffer), requiredSize, requiredSize);
                 }
             }
         }

@@ -64,6 +64,7 @@ namespace Core {
                 SCOPED_TRACE(::testing::Message() << "destroy=" << destroy << ", size=" << size);
                 ::Thunder::Core::DataElementFile file(fileName, mode, size);
                 ASSERT_TRUE(file.IsValid());
+                EXPECT_EQ(::Thunder::Core::File(fileName).Size(), size);
                 {
                     ::Thunder::Core::File writer(fileName);
                     ASSERT_TRUE(writer.Open(false));
@@ -73,6 +74,7 @@ namespace Core {
                 file.Unload();
                 ASSERT_TRUE(file.Load());
                 EXPECT_EQ(file.Size(), grownSize);
+                EXPECT_EQ(::Thunder::Core::File(fileName).Size(), grownSize);
                 ASSERT_NE(file.Buffer(), nullptr);
                 file.Buffer()[grownSize - 1] = 0xa5;
 
