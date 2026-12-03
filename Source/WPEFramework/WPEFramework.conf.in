@@ -82,6 +82,10 @@ if boolean('@MESSAGING@'):
   messaging = JSON()
   messaging.add("path", '@MESSAGECONTROL_PATH@')
   messaging.add("port", '@MESSAGING_PORT@')
+  messaging.add("stdout", boolean('@MESSAGING_STDOUT@'))
+  messaging.add("stderr", boolean('@MESSAGING_STDERR@'))
+  if '@MESSAGING_OUTPUT@':
+    messaging.add("output", '@MESSAGING_OUTPUT@')
 
   __notification = {
        "category" : "AnyCategory",
