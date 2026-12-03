@@ -174,6 +174,13 @@ Warning Reporting enables various runtime checks for potentially erroneous condi
 !!! note
 	Warning Reporting is only available if Thunder is compiled with the `WARNING_REPORTING` option.
 
+#### Build-time output selection
+
+The following CMake cache variables control the global messaging settings in the generated configuration:
+
+* `MESSAGING_OUTPUT` - set to `handler`, `direct`, `external_direct` or `all` to select the global `messaging.output` value, e.g. `-DMESSAGING_OUTPUT=all`. The default is empty, in which case `output` is omitted and messaging defaults to `handler`. Invalid values fail CMake configuration. Per-type or module/category `output` settings override the global value.
+* `MESSAGING_STDOUT` / `MESSAGING_STDERR` - set to `true` to redirect the standard output / standard error to messaging (`messaging.stdout` / `messaging.stderr`). Both default to `false`.
+
 ### Runtime
 
 It is also possible to use the `MessageControl` plugin to edit the configuration values at runtime. At the moment, it is possible to enable/disable any category at runtime, either globally for logging and warning reporting, or individually per plugin for the tracing messages. This can be achieve by either using the ThunderUI or doing a simple JSON-RPC call. In the example below, there is a request to enable traces from the `Information` category in the `BluetoothControl` plugin.
