@@ -90,6 +90,10 @@ if boolean('@MESSAGING@'):
   messaging.add("path", '@MESSAGECONTROL_PATH@')
   messaging.add("port", '@MESSAGING_PORT@')
   messaging.add("flush", boolean('@FLUSH_LOGS@'))
+  messaging.add("stdout", boolean('@MESSAGING_STDOUT@'))
+  messaging.add("stderr", boolean('@MESSAGING_STDERR@'))
+  if '@MESSAGING_OUTPUT@':
+    messaging.add("output", '@MESSAGING_OUTPUT@')
 
   __notification = {
        "category" : "Notification",
