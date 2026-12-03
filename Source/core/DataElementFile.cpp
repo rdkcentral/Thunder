@@ -152,43 +152,44 @@ namespace Core {
     /* virtual */ void DataElementFile::Reallocation(const uint64_t size)
     {
         if (IsValid()) {
-            SYSTEM_INFO systemInfo;
-            ::GetSystemInfo(&systemInfo);
+            if (size <= AllocatedSize()) {
+                if (Buffer() != nullptr) {
+                    UpdateCache(0, Buffer(), size, AllocatedSize());
+                }
+            } else {
+                SYSTEM_INFO systemInfo;
+                ::GetSystemInfo(&systemInfo);
 
-            // Allocated a new page.
-            uint64_t requestedSize = ((size / systemInfo.dwPageSize) * systemInfo.dwPageSize) + systemInfo.dwPageSize;
+                const uint64_t requestedSize = ((size / systemInfo.dwPageSize) * systemInfo.dwPageSize) + systemInfo.dwPageSize;
+                if ((requestedSize <= size) || (requestedSize > NUMBER_MAX_UNSIGNED(SIZE_T))) {
+                    TRACE_L1("Requested file mapping exceeds the addressable size");
+                    return;
+                }
 
-            if (m_MemoryMappedFile == INVALID_HANDLE_VALUE) {
+                // A section cannot grow; release the old view and section before recreating it.
+                Close();
+                DataElement::operator=(DataElement());
+
                 DWORD flags = ((m_Flags & File::USER_WRITE) != 0 ? PAGE_READWRITE : PAGE_READONLY);
-
-                // Open the file in MM mode as one element.
-                m_MemoryMappedFile = ::CreateFileMapping(m_File, nullptr, flags, 0, static_cast<DWORD>(requestedSize), nullptr);
+                m_MemoryMappedFile = ::CreateFileMapping(m_File, nullptr, flags,
+                    static_cast<DWORD>(requestedSize >> 32), static_cast<DWORD>(requestedSize), nullptr);
 
                 if (m_MemoryMappedFile == nullptr) {
-                    DWORD value = GetLastError();
+                    TRACE_L1("Failed to grow file mapping (%u)", static_cast<uint32_t>(::GetLastError()));
                     m_File.Close();
                     m_MemoryMappedFile = INVALID_HANDLE_VALUE;
-                }
-            }
-
-            if (m_MemoryMappedFile != INVALID_HANDLE_VALUE) {
-                DWORD flags = ((m_Flags & File::USER_READ) != 0 ? FILE_MAP_READ : 0) | ((m_Flags & File::USER_WRITE) != 0 ? FILE_MAP_WRITE : 0);
-
-                void* newBuffer = ::MapViewOfFileEx(m_MemoryMappedFile, flags, 0, 0, static_cast<SIZE_T>(requestedSize), Buffer());
-
-                // Seems like everything succeeded. Lets map it.
-                UpdateCache(0, static_cast<uint8_t*>(newBuffer), size, requestedSize);
-
-                if (newBuffer == nullptr) {
-                    m_File.Close();
-
-                    ::CloseHandle(m_MemoryMappedFile);
-                    m_MemoryMappedFile = INVALID_HANDLE_VALUE;
-
-                    UpdateCache(0, nullptr, 0, 0);
                 } else {
-                    // Seems we upgraded, set the caches
-                    UpdateCache(0, static_cast<uint8_t*>(newBuffer), Size(), requestedSize);
+                    flags = ((m_Flags & File::USER_READ) != 0 ? FILE_MAP_READ : 0) | ((m_Flags & File::USER_WRITE) != 0 ? FILE_MAP_WRITE : 0);
+                    void* newBuffer = ::MapViewOfFile(m_MemoryMappedFile, flags, 0, 0, static_cast<SIZE_T>(requestedSize));
+
+                    if (newBuffer == nullptr) {
+                        TRACE_L1("Failed to map grown file (%u)", static_cast<uint32_t>(::GetLastError()));
+                        ::CloseHandle(m_MemoryMappedFile);
+                        m_MemoryMappedFile = INVALID_HANDLE_VALUE;
+                        m_File.Close();
+                    } else {
+                        UpdateCache(0, static_cast<uint8_t*>(newBuffer), size, requestedSize);
+                    }
                 }
             }
         }

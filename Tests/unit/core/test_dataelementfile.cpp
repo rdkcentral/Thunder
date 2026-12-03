@@ -84,6 +84,49 @@ namespace Core {
         }
     }
 
+    TEST(test_datafile, SameSizeKeepsMapping)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::CREATE | ::Thunder::Core::File::SHAREABLE;
+        const string fileName = "datafile_same_size";
+        ::Thunder::Core::DataElementFile file(fileName, mode, 64);
+        ASSERT_TRUE(file.IsValid());
+        uint8_t* const buffer = file.Buffer();
+        ASSERT_NE(buffer, nullptr);
+        buffer[0] = 0xa5;
+
+        ASSERT_TRUE(file.Size(file.Size()));
+        ASSERT_EQ(file.Buffer(), buffer);
+        EXPECT_EQ(file.Size(), 64u);
+        EXPECT_EQ(::Thunder::Core::File(fileName).Size(), 64u);
+        EXPECT_EQ(buffer[0], 0xa5);
+        EXPECT_TRUE(file.Destroy());
+    }
+
+    TEST(test_datafile, GrowthPreservesContents)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::CREATE | ::Thunder::Core::File::SHAREABLE;
+        const string fileName = "datafile_growth";
+        ::Thunder::Core::DataElementFile file(fileName, mode, 64);
+        ASSERT_TRUE(file.IsValid());
+        ASSERT_NE(file.Buffer(), nullptr);
+        const uint8_t input[] = { 1, 2, 3 };
+        ::memcpy(file.Buffer(), input, sizeof(input));
+        const uint32_t sizes[] = { 128, 64 * 1024 + 1 };
+
+        for (const uint32_t size : sizes) {
+            SCOPED_TRACE(size);
+            ASSERT_TRUE(file.Size(size));
+            ASSERT_TRUE(file.IsValid());
+            ASSERT_NE(file.Buffer(), nullptr);
+            EXPECT_EQ(file.Size(), size);
+            EXPECT_EQ(::memcmp(file.Buffer(), input, sizeof(input)), 0);
+            file.Buffer()[size - 1] = 0x5a;
+        }
+        EXPECT_TRUE(file.Destroy());
+    }
+
     TEST(test_datafile, simple_test)
     {
         const string fileName = "dataFile.txt";
