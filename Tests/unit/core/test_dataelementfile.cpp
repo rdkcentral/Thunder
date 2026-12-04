@@ -51,6 +51,89 @@ namespace Core {
         }
     };
 
+    TEST(test_datafile, UnloadAndLoadObserveFileGrowth)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::CREATE | ::Thunder::Core::File::SHAREABLE;
+        const uint32_t sizes[] = { 0, 64 };
+        const uint32_t grownSize = 128;
+        const string fileName = "datafile_reload";
+
+        for (const bool destroy : { false, true }) {
+            for (const uint32_t size : sizes) {
+                SCOPED_TRACE(::testing::Message() << "destroy=" << destroy << ", size=" << size);
+                ::Thunder::Core::DataElementFile file(fileName, mode, size);
+                ASSERT_TRUE(file.IsValid());
+                EXPECT_EQ(::Thunder::Core::File(fileName).Size(), size);
+                {
+                    ::Thunder::Core::File writer(fileName);
+                    ASSERT_TRUE(writer.Open(false));
+                    ASSERT_TRUE(writer.Position(false, grownSize - 1));
+                    const uint8_t lastByte = 0xa5;
+                    ASSERT_EQ(writer.Write(&lastByte, sizeof(lastByte)), sizeof(lastByte));
+                }
+                ASSERT_EQ(::Thunder::Core::File(fileName).Size(), grownSize);
+
+                file.Unload();
+                ASSERT_TRUE(file.Load());
+                EXPECT_EQ(file.Size(), grownSize);
+                EXPECT_EQ(::Thunder::Core::File(fileName).Size(), grownSize);
+                ASSERT_NE(file.Buffer(), nullptr);
+                file.Buffer()[grownSize - 1] = 0xa5;
+
+                EXPECT_TRUE(destroy ? file.Destroy() : file.Unlink());
+                EXPECT_FALSE(::Thunder::Core::File(fileName).Exists());
+            }
+        }
+    }
+
+    TEST(test_datafile, SameSizeKeepsMapping)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::CREATE | ::Thunder::Core::File::SHAREABLE;
+        const string fileName = "datafile_same_size";
+        ::Thunder::Core::DataElementFile file(fileName, mode, 64);
+        ASSERT_TRUE(file.IsValid());
+        uint8_t* const buffer = file.Buffer();
+        ASSERT_NE(buffer, nullptr);
+        buffer[0] = 0xa5;
+
+        ASSERT_TRUE(file.Size(file.Size()));
+        ASSERT_EQ(file.Buffer(), buffer);
+        EXPECT_EQ(file.Size(), 64u);
+        EXPECT_EQ(::Thunder::Core::File(fileName).Size(), 64u);
+        EXPECT_EQ(buffer[0], 0xa5);
+        EXPECT_TRUE(file.Destroy());
+    }
+
+    TEST(test_datafile, GrowthPreservesContents)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::CREATE | ::Thunder::Core::File::SHAREABLE;
+        const string fileName = "datafile_growth";
+        ::Thunder::Core::DataElementFile file(fileName, mode, 64);
+        ASSERT_TRUE(file.IsValid());
+        ASSERT_NE(file.Buffer(), nullptr);
+        const uint8_t input[] = { 1, 2, 3 };
+        ::memcpy(file.Buffer(), input, sizeof(input));
+        const uint32_t sizes[] = { 128, 64 * 1024 + 1 };
+
+        for (const uint32_t size : sizes) {
+            SCOPED_TRACE(size);
+            ASSERT_TRUE(file.Size(size));
+            ASSERT_TRUE(file.IsValid());
+            ASSERT_NE(file.Buffer(), nullptr);
+            EXPECT_EQ(file.Size(), size);
+#ifdef __WINDOWS__
+            EXPECT_EQ(file.AllocatedSize(), size);
+            EXPECT_EQ(::Thunder::Core::File(fileName).Size(), size);
+#endif
+            EXPECT_EQ(::memcmp(file.Buffer(), input, sizeof(input)), 0);
+            file.Buffer()[size - 1] = 0x5a;
+        }
+        EXPECT_TRUE(file.Destroy());
+    }
+
     TEST(test_datafile, simple_test)
     {
         const string fileName = "dataFile.txt";

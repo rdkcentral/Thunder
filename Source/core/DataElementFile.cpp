@@ -106,17 +106,20 @@ namespace Core {
         return (available);
     }
 
+    void DataElementFile::Unload()
+    {
+        Close();
+        m_File.Close();
+        DataElement::operator=(DataElement());
+    }
+
 #ifdef __WINDOWS__
     void DataElementFile::OpenMemoryMappedFile(uint32_t requiredSize)
     {
         if (requiredSize > 0) {
             DWORD flags = ((m_Flags & File::USER_WRITE) != 0 ? PAGE_READWRITE : PAGE_READONLY);
-            SYSTEM_INFO systemInfo;
-            ::GetSystemInfo(&systemInfo);
-            uint32_t mapSize = ((((requiredSize - 1) / systemInfo.dwPageSize) + 1) * systemInfo.dwPageSize);
 
-            // Open the file in MM mode as one element.
-            m_MemoryMappedFile = ::CreateFileMapping(m_File, nullptr, flags, 0, mapSize, nullptr);
+            m_MemoryMappedFile = ::CreateFileMapping(m_File, nullptr, flags, 0, requiredSize, nullptr);
 
             if (m_MemoryMappedFile == nullptr) {
                 DWORD value = GetLastError();
@@ -124,10 +127,10 @@ namespace Core {
             } else {
                 flags = ((m_Flags & File::USER_READ) != 0 ? FILE_MAP_READ : 0) | ((m_Flags & File::USER_WRITE) != 0 ? FILE_MAP_WRITE : 0);
 
-                void* newBuffer = (::MapViewOfFile(m_MemoryMappedFile, flags, 0, 0, mapSize));
+                void* newBuffer = (::MapViewOfFile(m_MemoryMappedFile, flags, 0, 0, requiredSize));
 
                 if (newBuffer != nullptr) {
-                    UpdateCache(0, static_cast<uint8_t*>(newBuffer), requiredSize, mapSize);
+                    UpdateCache(0, static_cast<uint8_t*>(newBuffer), requiredSize, requiredSize);
                 }
             }
         }
@@ -148,43 +151,37 @@ namespace Core {
     /* virtual */ void DataElementFile::Reallocation(const uint64_t size)
     {
         if (IsValid()) {
-            SYSTEM_INFO systemInfo;
-            ::GetSystemInfo(&systemInfo);
+            if (size <= AllocatedSize()) {
+                if (Buffer() != nullptr) {
+                    UpdateCache(0, Buffer(), size, AllocatedSize());
+                }
+            } else if (size > NUMBER_MAX_UNSIGNED(SIZE_T)) {
+                TRACE_L1("Requested file mapping exceeds the addressable size");
+            } else {
+                // Growth requires recreating the Windows file-mapping object.
+                Close();
+                DataElement::operator=(DataElement());
 
-            // Allocated a new page.
-            uint64_t requestedSize = ((size / systemInfo.dwPageSize) * systemInfo.dwPageSize) + systemInfo.dwPageSize;
-
-            if (m_MemoryMappedFile == INVALID_HANDLE_VALUE) {
                 DWORD flags = ((m_Flags & File::USER_WRITE) != 0 ? PAGE_READWRITE : PAGE_READONLY);
-
-                // Open the file in MM mode as one element.
-                m_MemoryMappedFile = ::CreateFileMapping(m_File, nullptr, flags, 0, static_cast<DWORD>(requestedSize), nullptr);
+                m_MemoryMappedFile = ::CreateFileMapping(m_File, nullptr, flags,
+                    static_cast<DWORD>(size >> 32), static_cast<DWORD>(size), nullptr);
 
                 if (m_MemoryMappedFile == nullptr) {
-                    DWORD value = GetLastError();
+                    TRACE_L1("Failed to grow file mapping (%u)", static_cast<uint32_t>(::GetLastError()));
                     m_File.Close();
                     m_MemoryMappedFile = INVALID_HANDLE_VALUE;
-                }
-            }
-
-            if (m_MemoryMappedFile != INVALID_HANDLE_VALUE) {
-                DWORD flags = ((m_Flags & File::USER_READ) != 0 ? FILE_MAP_READ : 0) | ((m_Flags & File::USER_WRITE) != 0 ? FILE_MAP_WRITE : 0);
-
-                void* newBuffer = ::MapViewOfFileEx(m_MemoryMappedFile, flags, 0, 0, static_cast<SIZE_T>(requestedSize), Buffer());
-
-                // Seems like everything succeeded. Lets map it.
-                UpdateCache(0, static_cast<uint8_t*>(newBuffer), size, requestedSize);
-
-                if (newBuffer == nullptr) {
-                    m_File.Close();
-
-                    ::CloseHandle(m_MemoryMappedFile);
-                    m_MemoryMappedFile = INVALID_HANDLE_VALUE;
-
-                    UpdateCache(0, nullptr, 0, 0);
                 } else {
-                    // Seems we upgraded, set the caches
-                    UpdateCache(0, static_cast<uint8_t*>(newBuffer), Size(), requestedSize);
+                    flags = ((m_Flags & File::USER_READ) != 0 ? FILE_MAP_READ : 0) | ((m_Flags & File::USER_WRITE) != 0 ? FILE_MAP_WRITE : 0);
+                    void* newBuffer = ::MapViewOfFile(m_MemoryMappedFile, flags, 0, 0, static_cast<SIZE_T>(size));
+
+                    if (newBuffer == nullptr) {
+                        TRACE_L1("Failed to map grown file (%u)", static_cast<uint32_t>(::GetLastError()));
+                        ::CloseHandle(m_MemoryMappedFile);
+                        m_MemoryMappedFile = INVALID_HANDLE_VALUE;
+                        m_File.Close();
+                    } else {
+                        UpdateCache(0, static_cast<uint8_t*>(newBuffer), size, size);
+                    }
                 }
             }
         }

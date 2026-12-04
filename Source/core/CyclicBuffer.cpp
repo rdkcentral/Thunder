@@ -38,11 +38,15 @@ namespace Core {
               fileName,
               (bufferSize == 0 ? (mode & (~File::CREATE)) : (mode | File::CREATE)),
               (bufferSize == 0 ? 0 : (bufferSize + sizeof(const control))))
+        , _ownsBuffer(true)
+        , _bufferOffset(0)
+        , _bufferSize(0)
         , _realBuffer(nullptr)
         , _alert(false)
         , _administration(nullptr)
     {
         ASSERT((mode & Core::File::USER_WRITE) != 0);
+
 #ifdef __WINDOWS__
         string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
         _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
@@ -50,7 +54,7 @@ namespace Core {
         _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
 #endif
 
-        if (_buffer.IsValid() == true) {
+        if ((_buffer.IsValid() == true) && (_buffer.Buffer() != nullptr) && (_buffer.Size() > sizeof(struct control))) {
             _administration = reinterpret_cast<struct control*>(_buffer.Buffer());
             _realBuffer = (&(_buffer.Buffer()[sizeof(struct control)]));
 
@@ -110,38 +114,43 @@ namespace Core {
                     _administration->_roundCountModulo = _administration->_roundCountModulo >> 1;
                 }
             }
+        } else if (_buffer.IsValid() == true) {
+            TRACE_L1("CyclicBuffer file must contain a mapped control header and payload");
         }
     }
 
     CyclicBuffer::CyclicBuffer(Core::DataElementFile& buffer, const bool initiator, const uint32_t offset, const uint32_t bufferSize, const bool overwrite)
         : _buffer(buffer)
+        , _ownsBuffer(buffer.Buffer() == nullptr)
+        , _bufferOffset(RoundUp(offset, sizeof(void*)))
+        , _bufferSize(bufferSize)
         , _realBuffer(nullptr)
         , _alert(false)
         , _administration(nullptr)
     {
-        // Adapt the offset to a system aligned pointer value :-)
-        uint32_t actual_offset = RoundUp(offset, sizeof(void*));
         uint32_t actual_bufferSize = 0;
         if (bufferSize == 0) {
-            actual_bufferSize = actual_offset <= static_cast<uint32_t>(_buffer.Size()) ? static_cast<uint32_t>(_buffer.Size() - actual_offset) : 0;
+            actual_bufferSize = _bufferOffset <= static_cast<uint32_t>(_buffer.Size()) ? static_cast<uint32_t>(_buffer.Size() - _bufferOffset) : 0;
         } else {
             actual_bufferSize = bufferSize <= _buffer.Size() ? bufferSize : 0;
         }
 
-        if ((actual_offset + actual_bufferSize) <= _buffer.Size()) {
 #ifdef __WINDOWS__
-            string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
-            if (actual_offset != 0) {
-                strippedName = strippedName + '_' + Core::NumberType<uint32_t>(actual_offset).Text();
-            }
-            _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
-            _signal = CreateSemaphore(nullptr, 0, 0x7FFFFFFF, (strippedName + ".signal").c_str());
-            _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
+        string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
+        if (_bufferOffset != 0) {
+            strippedName = strippedName + '_' + Core::NumberType<uint32_t>(_bufferOffset).Text();
+        }
+        _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
+        _signal = CreateSemaphore(nullptr, 0, 0x7FFFFFFF, (strippedName + ".signal").c_str());
+        _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
 #endif
 
+        if ((actual_bufferSize > sizeof(struct control))
+            && (_bufferOffset <= _buffer.Size())
+            && (actual_bufferSize <= (_buffer.Size() - _bufferOffset))) {
             if (_buffer.IsValid() == true) {
-                _realBuffer = &(_buffer.Buffer()[sizeof(struct control) + actual_offset]);
-                _administration = reinterpret_cast<struct control*>(&(_buffer.Buffer()[actual_offset]));
+                _realBuffer = &(_buffer.Buffer()[sizeof(struct control) + _bufferOffset]);
+                _administration = reinterpret_cast<struct control*>(&(_buffer.Buffer()[_bufferOffset]));
             }
 
             if ((initiator == true) && (_administration != nullptr)) {
@@ -202,6 +211,8 @@ namespace Core {
                     _administration->_roundCountModulo = _administration->_roundCountModulo >> 1;
                 }
             }
+        } else {
+            TRACE_L1("CyclicBuffer region must fit within the file and contain a control header and payload");
         }
     }
 
@@ -214,10 +225,20 @@ namespace Core {
         bool loaded = (_administration != nullptr);
 
         if (loaded == false) {
-            loaded = _buffer.Load();
-            if (loaded == true) {
-                _realBuffer = (&(_buffer.Buffer()[sizeof(struct control)]));
-                _administration = reinterpret_cast<struct control*>(_buffer.Buffer());
+            if (_ownsBuffer == true) {
+                _buffer.Unload();
+            }
+
+            if (_buffer.Load() == true) {
+                const uint64_t available = (_bufferOffset <= _buffer.Size() ? _buffer.Size() - _bufferOffset : 0);
+                const uint64_t regionSize = (_bufferSize == 0 ? available : _bufferSize);
+                loaded = (_buffer.Buffer() != nullptr) && (regionSize > sizeof(struct control)) && (regionSize <= available);
+                if (loaded == true) {
+                    _realBuffer = (&(_buffer.Buffer()[_bufferOffset + sizeof(struct control)]));
+                    _administration = reinterpret_cast<struct control*>(&(_buffer.Buffer()[_bufferOffset]));
+                } else {
+                    TRACE_L1("CyclicBuffer region must fit within the mapping and contain a control header and payload");
+                }
             }
         }
 

@@ -47,7 +47,9 @@ namespace Core {
         CyclicBuffer(const CyclicBuffer&) = delete;
         CyclicBuffer& operator=(const CyclicBuffer&) = delete;
 
+        // A zero bufferSize opens an existing file, which must contain a control header and payload.
         CyclicBuffer(const string& fileName, const uint32_t mode, const uint32_t bufferSize, const bool overwrite);
+        // bufferSize includes the control header; zero uses the remaining region. Space for payload is required.
         CyclicBuffer(Core::DataElementFile& buffer, const bool initiator, const uint32_t offset, const uint32_t bufferSize, const bool overwrite);
         virtual ~CyclicBuffer();
 
@@ -212,10 +214,10 @@ namespace Core {
         inline uint32_t Size() const
         {
             return (_administration->_size);
-        }        
+        }
         bool Open();
         void Close();
-      
+
         // THREAD SAFE
         // If there are threads blocked in the Lock, they can be relinquised by
         // calling this method. This method, will un-block, all blocking calls
@@ -290,6 +292,10 @@ namespace Core {
         };
 
         Core::DataElementFile _buffer;
+        // Preserve existing caller-supplied views; internally acquired mappings can be refreshed.
+        const bool _ownsBuffer;
+        const uint32_t _bufferOffset;
+        const uint32_t _bufferSize;
         uint8_t* _realBuffer;
         bool _alert;
 
