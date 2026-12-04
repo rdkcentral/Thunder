@@ -135,19 +135,19 @@ namespace Core {
             actual_bufferSize = bufferSize <= _buffer.Size() ? bufferSize : 0;
         }
 
+#ifdef __WINDOWS__
+        string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
+        if (_bufferOffset != 0) {
+            strippedName = strippedName + '_' + Core::NumberType<uint32_t>(_bufferOffset).Text();
+        }
+        _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
+        _signal = CreateSemaphore(nullptr, 0, 0x7FFFFFFF, (strippedName + ".signal").c_str());
+        _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
+#endif
+
         if ((actual_bufferSize > sizeof(struct control))
             && (_bufferOffset <= _buffer.Size())
             && (actual_bufferSize <= (_buffer.Size() - _bufferOffset))) {
-#ifdef __WINDOWS__
-            string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
-            if (_bufferOffset != 0) {
-                strippedName = strippedName + '_' + Core::NumberType<uint32_t>(_bufferOffset).Text();
-            }
-            _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
-            _signal = CreateSemaphore(nullptr, 0, 0x7FFFFFFF, (strippedName + ".signal").c_str());
-            _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
-#endif
-
             if (_buffer.IsValid() == true) {
                 _realBuffer = &(_buffer.Buffer()[sizeof(struct control) + _bufferOffset]);
                 _administration = reinterpret_cast<struct control*>(&(_buffer.Buffer()[_bufferOffset]));

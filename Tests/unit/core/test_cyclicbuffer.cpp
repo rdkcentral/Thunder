@@ -813,6 +813,29 @@ namespace Core {
         }
     }
 
+    TEST(Core_CyclicBuffer, Using_DataElementFile_OpenRecoversMissingFile)
+    {
+        const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
+            | ::Thunder::Core::File::SHAREABLE;
+        const string fileName = "cyclicbuffer_missing_mapping_retry";
+        ASSERT_FALSE(::Thunder::Core::File(fileName).Exists());
+        ::Thunder::Core::DataElementFile source(fileName, mode);
+        ASSERT_FALSE(source.IsValid());
+        ::Thunder::Core::CyclicBuffer reader(source, false, 0, 0, false);
+        EXPECT_FALSE(reader.IsValid());
+        EXPECT_FALSE(reader.Open());
+
+        {
+            ::Thunder::Core::CyclicBuffer writer(fileName, mode, 64, false);
+            ASSERT_TRUE(writer.IsValid());
+            ASSERT_TRUE(reader.Open());
+            ASSERT_TRUE(reader.IsValid());
+            ASSERT_EQ(reader.Lock(false, 0), ::Thunder::Core::ERROR_NONE);
+            EXPECT_EQ(reader.Unlock(), ::Thunder::Core::ERROR_NONE);
+        }
+        reader.Close();
+    }
+
     TEST(Core_CyclicBuffer, Using_DataElementFile_ZeroSizeUsesRemainingSpace)
     {
         const uint32_t mode = ::Thunder::Core::File::USER_READ | ::Thunder::Core::File::USER_WRITE
