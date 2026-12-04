@@ -119,7 +119,6 @@ namespace Core {
         if (requiredSize > 0) {
             DWORD flags = ((m_Flags & File::USER_WRITE) != 0 ? PAGE_READWRITE : PAGE_READONLY);
 
-            // A page-rounded mapping size would extend writable files.
             m_MemoryMappedFile = ::CreateFileMapping(m_File, nullptr, flags, 0, requiredSize, nullptr);
 
             if (m_MemoryMappedFile == nullptr) {
@@ -159,7 +158,7 @@ namespace Core {
             } else if (size > NUMBER_MAX_UNSIGNED(SIZE_T)) {
                 TRACE_L1("Requested file mapping exceeds the addressable size");
             } else {
-                // A section cannot grow; release the old view and section before recreating it.
+                // Growth requires recreating the Windows file-mapping object.
                 Close();
                 DataElement::operator=(DataElement());
 
