@@ -68,8 +68,11 @@ namespace Core {
                 {
                     ::Thunder::Core::File writer(fileName);
                     ASSERT_TRUE(writer.Open(false));
-                    ASSERT_TRUE(writer.SetSize(grownSize));
+                    ASSERT_TRUE(writer.Position(false, grownSize - 1));
+                    const uint8_t lastByte = 0xa5;
+                    ASSERT_EQ(writer.Write(&lastByte, sizeof(lastByte)), sizeof(lastByte));
                 }
+                ASSERT_EQ(::Thunder::Core::File(fileName).Size(), grownSize);
 
                 file.Unload();
                 ASSERT_TRUE(file.Load());
@@ -121,6 +124,10 @@ namespace Core {
             ASSERT_TRUE(file.IsValid());
             ASSERT_NE(file.Buffer(), nullptr);
             EXPECT_EQ(file.Size(), size);
+#ifdef __WINDOWS__
+            EXPECT_EQ(file.AllocatedSize(), size);
+            EXPECT_EQ(::Thunder::Core::File(fileName).Size(), size);
+#endif
             EXPECT_EQ(::memcmp(file.Buffer(), input, sizeof(input)), 0);
             file.Buffer()[size - 1] = 0x5a;
         }
