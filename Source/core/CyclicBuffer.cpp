@@ -121,7 +121,7 @@ namespace Core {
 
     CyclicBuffer::CyclicBuffer(Core::DataElementFile& buffer, const bool initiator, const uint32_t offset, const uint32_t bufferSize, const bool overwrite)
         : _buffer(buffer)
-        , _ownsBuffer(false)
+        , _ownsBuffer(buffer.Buffer() == nullptr)
         , _bufferOffset(RoundUp(offset, sizeof(void*)))
         , _bufferSize(bufferSize)
         , _realBuffer(nullptr)
