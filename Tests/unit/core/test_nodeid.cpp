@@ -55,6 +55,8 @@ namespace Core {
         EXPECT_FALSE(::Thunder::Core::NodeId("126.255.255.254").IsLocalInterface());
         EXPECT_TRUE(::Thunder::Core::NodeId("::1", ::Thunder::Core::NodeId::TYPE_IPV6).IsLocalInterface());
         EXPECT_FALSE(::Thunder::Core::NodeId("2001:db8::1", ::Thunder::Core::NodeId::TYPE_IPV6).IsLocalInterface());
+        EXPECT_TRUE(::Thunder::Core::NodeId("::ffff:127.0.0.1", ::Thunder::Core::NodeId::TYPE_IPV6).IsLocalInterface());
+        EXPECT_FALSE(::Thunder::Core::NodeId("::ffff:10.0.0.1", ::Thunder::Core::NodeId::TYPE_IPV6).IsLocalInterface());
     }
 
 } // Core

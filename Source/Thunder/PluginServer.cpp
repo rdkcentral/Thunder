@@ -1345,14 +1345,14 @@ namespace PluginHost {
                 result = true;
             }
             else {
-                // inet_pton, not NodeId(string): that would DNS-resolve client-controlled hostnames.
+                const std::string address(Core::ToString(host));
                 struct in_addr ipv4Address;
                 struct in6_addr ipv6Address;
 
-                if (::inet_pton(AF_INET, host.c_str(), &ipv4Address) == 1) {
+                if (::inet_pton(AF_INET, address.c_str(), &ipv4Address) == 1) {
                     result = Core::NodeId(ipv4Address).IsLocalInterface();
                 }
-                else if (::inet_pton(AF_INET6, host.c_str(), &ipv6Address) == 1) {
+                else if (::inet_pton(AF_INET6, address.c_str(), &ipv6Address) == 1) {
                     result = Core::NodeId(ipv6Address).IsLocalInterface();
                 }
                 else {
