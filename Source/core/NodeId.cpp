@@ -844,7 +844,7 @@ POP_WARNING()
         } else if (m_structInfo.IPV6Socket.sin6_family == AF_INET6) {
             uint8_t index = sizeof(m_structInfo.IPV6Socket.sin6_addr.s6_addr) - 1;
 
-            if (m_structInfo.IPV6Socket.sin6_addr.s6_addr[index] == '1') {
+            if (m_structInfo.IPV6Socket.sin6_addr.s6_addr[index] == 1) {
 
                 while (index > 0) {
                     if (m_structInfo.IPV6Socket.sin6_addr.s6_addr[index - 1] != 0) {

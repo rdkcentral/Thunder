@@ -22,6 +22,8 @@
 
 #ifndef __WINDOWS__
 #include <syslog.h>
+#else
+#include <ws2tcpip.h>
 #endif
 
 #ifdef PROCESSCONTAINERS_ENABLED
@@ -1310,7 +1312,7 @@ namespace PluginHost {
                 result = (closingBracket != string::npos);
 
                 if (result == true) {
-                    host.assign(authority, 0, closingBracket + 1);
+                    host.assign(authority, 1, closingBracket - 1);
 
                     if ((closingBracket + 1) < authority.length()) {
                         result = (authority[closingBracket + 1] == _T(':'));
@@ -1340,9 +1342,25 @@ namespace PluginHost {
 
         if (result == true) {
             const Core::TextFragment hostname(host);
-            result = ((hostname.EqualText(_T("localhost")) == true) ||
-                (hostname.EqualText(_T("127.0.0.1")) == true) ||
-                (hostname.EqualText(_T("[::1]")) == true));
+
+            if (hostname.EqualText(_T("localhost")) == true) {
+                result = true;
+            }
+            else {
+                // inet_pton, not NodeId(string): that would DNS-resolve client-controlled hostnames.
+                struct in_addr ipv4Address;
+                struct in6_addr ipv6Address;
+
+                if (::inet_pton(AF_INET, host.c_str(), &ipv4Address) == 1) {
+                    result = Core::NodeId(ipv4Address).IsLocalInterface();
+                }
+                else if (::inet_pton(AF_INET6, host.c_str(), &ipv6Address) == 1) {
+                    result = Core::NodeId(ipv6Address).IsLocalInterface();
+                }
+                else {
+                    result = false;
+                }
+            }
         }
 
         if (result == true) {
@@ -1370,6 +1388,16 @@ namespace PluginHost {
         }
 
         return (result);
+    }
+
+    /* static */ void Server::SetAccessControlOrigin(const bool isLoopbackConnection, const Web::Request& request, Web::Response& response)
+    {
+        if ((isLoopbackConnection == true) &&
+            (response.AccessControlOrigin.IsSet() == false) &&
+            (request.Origin.IsSet() == true) &&
+            (IsLoopbackOrigin(request.Origin.Value()) == true)) {
+            response.AccessControlOrigin = request.Origin.Value();
+        }
     }
 
     PUSH_WARNING(DISABLE_WARNING_THIS_IN_MEMBER_INITIALIZER_LIST)
