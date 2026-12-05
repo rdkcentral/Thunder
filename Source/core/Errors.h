@@ -89,7 +89,7 @@ namespace Core {
         ERROR_CODE(ERROR_PROCESS_KILLED, 21) \
         ERROR_CODE(ERROR_UNKNOWN_KEY, 22) \
         ERROR_CODE(ERROR_INCOMPLETE_CONFIG, 23) \
-        ERROR_CODE(ERROR_PRIVILIGED_REQUEST, 24) \
+        ERROR_CODE(ERROR_PRIVILEGED_REQUEST, 24) \
         ERROR_CODE(ERROR_RPC_CALL_FAILED, 25) \
         ERROR_CODE(ERROR_UNREACHABLE_NETWORK, 26) \
         ERROR_CODE(ERROR_REQUEST_SUBMITTED, 27) \
@@ -127,6 +127,9 @@ namespace Core {
         ERROR_CODE(ERROR_CANCEL, 59)
 
     #define ERROR_CODE(CODE, VALUE) CODE = VALUE,
+
+    // Backwards compatible alias for the misspelled name
+    constexpr ErrorCodes ERROR_PRIVILIGED_REQUEST = ERROR_PRIVILEGED_REQUEST;
 
     enum ErrorCodes {
         ERROR_CODES
