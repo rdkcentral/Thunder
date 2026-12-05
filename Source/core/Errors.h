@@ -129,7 +129,7 @@ namespace Core {
     #define ERROR_CODE(CODE, VALUE) CODE = VALUE,
 
     // Backwards compatible alias for the misspelled name
-    constexpr ErrorCodes ERROR_PRIVILIGED_REQUEST = ERROR_PRIVILEGED_REQUEST;
+    DEPRECATED constexpr ErrorCodes ERROR_PRIVILIGED_REQUEST = ERROR_PRIVILEGED_REQUEST;
 
     enum ErrorCodes {
         ERROR_CODES
