@@ -131,12 +131,11 @@ namespace Core {
     enum ErrorCodes {
         ERROR_CODES
         ERROR_COUNT
+        // Deprecated alias for the misspelled name, use ERROR_PRIVILEGED_REQUEST
+        ERROR_PRIVILIGED_REQUEST = ERROR_PRIVILEGED_REQUEST
     };
 
     #undef ERROR_CODE
-
-    // Backwards compatible alias for the misspelled name
-    DEPRECATED constexpr ErrorCodes ERROR_PRIVILIGED_REQUEST = ERROR_PRIVILEGED_REQUEST;
 
     // Convert error enumerations to string
 
