@@ -130,7 +130,7 @@ namespace Core {
 
     enum ErrorCodes {
         ERROR_CODES
-        ERROR_COUNT
+        ERROR_COUNT,
         // Deprecated alias for the misspelled name, use ERROR_PRIVILEGED_REQUEST
         ERROR_PRIVILIGED_REQUEST = ERROR_PRIVILEGED_REQUEST
     };
