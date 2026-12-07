@@ -94,9 +94,9 @@ namespace PluginHost {
 
                 if (shell != nullptr) {
 
-                    _adminLock.Lock();
                     shell->Unregister(this);
                     _callsign.clear();
+                    _adminLock.Lock();
 
                     if (_designated != nullptr) {
 
@@ -426,6 +426,7 @@ POP_WARNING()
             : _shell(nullptr)
             , _monitor(*this)
             , _job(*this)
+            , _mode(OpenMode::SYNCHRONOUS)
         {
         }
         POP_WARNING()
@@ -461,11 +462,12 @@ POP_WARNING()
          using Job = Core::IWorkerPool::JobType<RegisterJob>;
 
     public:
+        enum class OpenMode { SYNCHRONOUS, ASYNCHRONOUS };
         bool IsOperational() const
         {
             return (_monitor.IsOperational());
         }
-        uint32_t Open(PluginHost::IShell* shell, const string& callsign)
+        uint32_t Open(PluginHost::IShell* shell, const string& callsign, const OpenMode mode = OpenMode::SYNCHRONOUS)
         {
             ASSERT(_shell == nullptr);
             ASSERT(_job.IsIdle() == true);
@@ -477,7 +479,12 @@ POP_WARNING()
 
                 _monitor.Callsign(callsign);
 
-                _job.Submit();
+                _mode = mode;
+                if (mode == OpenMode::ASYNCHRONOUS) {
+                    _job.Submit();
+                } else {
+                    Register();
+                }
 
             }
 
@@ -488,7 +495,9 @@ POP_WARNING()
             ASSERT(_shell != nullptr);
 
             if(_shell != nullptr) {
-                _job.Revoke();
+                if (_mode == OpenMode::ASYNCHRONOUS) {
+                    _job.Revoke();
+		}
                 _monitor.Unregister(_shell);
                 _shell->Release();
                 _shell = nullptr;
@@ -543,6 +552,7 @@ POP_WARNING()
         PluginHost::IShell* _shell;
         Monitor _monitor;
         Job _job;
+        OpenMode _mode;
     };
 
     template <typename INTERFACE, Core::ProxyType<RPC::IIPCServer> ENGINE() = DefaultInvokeServer>
