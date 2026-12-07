@@ -499,10 +499,12 @@ namespace Core {
                 dst.resize(length);
                 vsnprintf((char*)dst.data(), dst.size() + 1, format, ap);
 #ifdef __WINDOWS__
-                _write(_channel.Origin(), dst.c_str(), length);
+                const int written = ::_write(_channel.Origin(), dst.c_str(), length);
 #else
-                write(_channel.Origin(), dst.c_str(), length);
+                const ssize_t written = ::write(_channel.Origin(), dst.c_str(), length);
 #endif
+                ASSERT(written == length);
+                DEBUG_VARIABLE(written);
             }
             else {
                 dst = "Format error! format: ";
