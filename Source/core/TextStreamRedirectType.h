@@ -510,14 +510,27 @@ namespace Core {
             if (length > 0) {
                 dst.resize(length);
                 vsnprintf((char*)dst.data(), dst.size() + 1, format, ap);
-                // A failed or short write cannot be reported from here, as that would go through this same output
-                PUSH_WARNING(DISABLE_WARNING_UNUSED_RESULT);
+                const TCHAR* data = dst.c_str();
+                int remaining = length;
+
+                while (remaining > 0) {
 #ifdef __WINDOWS__
-                ::_write(_channel.Origin(), dst.c_str(), length);
+                    const int written = ::_write(_channel.Origin(), data, static_cast<unsigned int>(remaining));
 #else
-                ::write(_channel.Origin(), dst.c_str(), length);
+                    const ssize_t written = ::write(_channel.Origin(), data, static_cast<size_t>(remaining));
 #endif
-                POP_WARNING()
+                    if (written > 0) {
+                        data += written;
+                        remaining -= static_cast<int>(written);
+                    }
+                    else if ((written < 0) && (errno == EINTR)) {
+                        continue;
+                    }
+                    else {
+                        // A failed write cannot be reported from here, as that would go through this same output
+                        break;
+                    }
+                }
             }
             else {
                 dst = "Format error! format: ";
