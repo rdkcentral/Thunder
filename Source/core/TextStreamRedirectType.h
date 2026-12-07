@@ -264,12 +264,17 @@ namespace Core {
             bool Close() {
                 if (_handle != nullptr) {
                     _flushall();
+                    // Unregister first, it waits for an in-flight Handle() that may still write to Origin()
+                    ResourceMonitor::Instance().Unregister(*this);
                     if (::_dup2(_copy, _index) != -1) {
-                        ::_close(_copy);
+                        const Core::IResource::handle copy = _copy;
                         _copy = Core::IResource::INVALID;
-                        ResourceMonitor::Instance().Unregister(*this);
+                        ::_close(copy);
                         ::CloseHandle(_handle);
                         _handle = nullptr;
+                    }
+                    else {
+                        ResourceMonitor::Instance().Register(*this);
                     }
                     Reader::Flush();
                 }
@@ -421,13 +426,19 @@ namespace Core {
 
                     ::fsync(_handle[0]);
 
+                    // Unregister first, it waits for an in-flight Handle() that may still write to Origin()
+                    ResourceMonitor::Instance().Unregister(*this);
+
                     if (::dup2(_copy, _index) != -1) {
-                        ::close(_handle[0]);
-                        ::close(_copy);
-                        ResourceMonitor::Instance().Unregister(*this);
-                        _handle[0] = Core::IResource::INVALID;
+                        const Core::IResource::handle copy = _copy;
                         _copy = Core::IResource::INVALID;
+                        ::close(copy);
+                        ::close(_handle[0]);
+                        _handle[0] = Core::IResource::INVALID;
                         Reader::Flush();
+                    }
+                    else {
+                        ResourceMonitor::Instance().Register(*this);
                     }
                 }
                 return (_handle[0] == Core::IResource::INVALID);
