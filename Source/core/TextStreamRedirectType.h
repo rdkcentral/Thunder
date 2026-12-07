@@ -266,6 +266,7 @@ namespace Core {
                     _flushall();
                     if (::_dup2(_copy, _index) != -1) {
                         ::_close(_copy);
+                        _copy = Core::IResource::INVALID;
                         ResourceMonitor::Instance().Unregister(*this);
                         ::CloseHandle(_handle);
                         _handle = nullptr;
