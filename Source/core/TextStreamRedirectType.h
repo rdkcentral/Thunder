@@ -264,19 +264,17 @@ namespace Core {
             bool Close() {
                 if (_handle != nullptr) {
                     _flushall();
-                    // Unregister first, it waits for an in-flight Handle() that may still write to Origin()
-                    ResourceMonitor::Instance().Unregister(*this);
+                    // Restore the original first, so the pipe is no longer fed and Unregister() can not be held up by a Handle() that keeps draining it
                     if (::_dup2(_copy, _index) != -1) {
+                        // Waits for an in-flight Handle(), which may still write to Origin(), so _copy must remain valid until after this
+                        ResourceMonitor::Instance().Unregister(*this);
                         const Core::IResource::handle copy = _copy;
                         _copy = Core::IResource::INVALID;
                         ::_close(copy);
                         ::CloseHandle(_handle);
                         _handle = nullptr;
+                        Reader::Flush();
                     }
-                    else {
-                        ResourceMonitor::Instance().Register(*this);
-                    }
-                    Reader::Flush();
                 }
                 return (_handle == nullptr);
             }
@@ -426,19 +424,16 @@ namespace Core {
 
                     ::fsync(_handle[0]);
 
-                    // Unregister first, it waits for an in-flight Handle() that may still write to Origin()
-                    ResourceMonitor::Instance().Unregister(*this);
-
+                    // Restore the original first, so the pipe is no longer fed and Unregister() can not be held up by a Handle() that keeps draining it
                     if (::dup2(_copy, _index) != -1) {
+                        // Waits for an in-flight Handle(), which may still write to Origin(), so _copy must remain valid until after this
+                        ResourceMonitor::Instance().Unregister(*this);
                         const Core::IResource::handle copy = _copy;
                         _copy = Core::IResource::INVALID;
                         ::close(copy);
                         ::close(_handle[0]);
                         _handle[0] = Core::IResource::INVALID;
                         Reader::Flush();
-                    }
-                    else {
-                        ResourceMonitor::Instance().Register(*this);
                     }
                 }
                 return (_handle[0] == Core::IResource::INVALID);
