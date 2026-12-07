@@ -15,13 +15,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-cmake_minimum_required(VERSION 3.3)
+cmake_minimum_required(VERSION 3.15)
 
 project(WPEFramework)
 
 set(VERSION_MAJOR 4)
 set(VERSION_MINOR 4)
-set(VERSION_PATCH 8)
+set(VERSION_PATCH 9)
 set(VERSION_REVISION 1)
 
 set(VERSION ${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH})
