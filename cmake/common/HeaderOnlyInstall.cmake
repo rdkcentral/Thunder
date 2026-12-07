@@ -1,9 +1,7 @@
 set(TEMPLATES_LOCATION_RELATIVE_FROM_ME "${CMAKE_CURRENT_LIST_DIR}/../templates/" CACHE INTERNAL "relative location to the templates from this file")
 
 function(HeaderOnlyInstallCMakeConfig)
-    set(optionsArgs NO_SKIP_INTERFACE_LIBRARIES, TREAT_AS_NORMAL)
-    set(oneValueArgs LOCATION TEMPLATE TARGET)
-    set(multiValueArgs EXTRA_DEPENDENCIES)
+  
 
     cmake_parse_arguments(Argument "${optionsArgs}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN} )
 
