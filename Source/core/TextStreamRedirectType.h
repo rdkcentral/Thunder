@@ -499,13 +499,14 @@ namespace Core {
             if (length > 0) {
                 dst.resize(length);
                 vsnprintf((char*)dst.data(), dst.size() + 1, format, ap);
+                // A failed or short write cannot be reported from here, as that would go through this same output
+                PUSH_WARNING(DISABLE_WARNING_UNUSED_RESULT);
 #ifdef __WINDOWS__
-                const int written = ::_write(_channel.Origin(), dst.c_str(), length);
+                ::_write(_channel.Origin(), dst.c_str(), length);
 #else
-                const ssize_t written = ::write(_channel.Origin(), dst.c_str(), length);
+                ::write(_channel.Origin(), dst.c_str(), length);
 #endif
-                ASSERT(written == length);
-                DEBUG_VARIABLE(written);
+                POP_WARNING()
             }
             else {
                 dst = "Format error! format: ";
