@@ -269,7 +269,7 @@ POP_WARNING()
             Web::Response::keywords _keyWord;
             Parser _parser;
             z_stream _zlib;
-            uint32_t _zlibResult;
+            int32_t _zlibResult;
         };
 
     private:
