@@ -93,17 +93,3 @@ None.
 Other than the items above, Thunder R4.4.9 does not introduce breaking changes relative to R4.4.8. The new watchdogs are disabled by default.
 
 ---
-
-## Commits included
-
-| Commit | Description |
-|---|---|
-| [64a13f568](https://github.com/rdkcentral/Thunder/commit/64a13f568) | Backport RawLock ([#2355](https://github.com/rdkcentral/Thunder/pull/2355)) |
-| [a68c23081](https://github.com/rdkcentral/Thunder/commit/a68c23081) | Adding Processname along with PID ([#2353](https://github.com/rdkcentral/Thunder/pull/2353)) |
-| [e7795794f](https://github.com/rdkcentral/Thunder/commit/e7795794f) | RDKEMW-27440: Route entservices-helpers through Messaging ([#2352](https://github.com/rdkcentral/Thunder/pull/2352)) |
-| [f1b504ea1](https://github.com/rdkcentral/Thunder/commit/f1b504ea1) | New Watchdog module in Core; ResourceMonitor and WorkerPool gain configurable watchdog ([#2359](https://github.com/rdkcentral/Thunder/pull/2359)) |
-| [77de35b9f](https://github.com/rdkcentral/Thunder/commit/77de35b9f) | Turn Watchdog off by default |
-| [39cd5b3f8](https://github.com/rdkcentral/Thunder/commit/39cd5b3f8) | Updating WPEFramework version |
-| [cdd13715a](https://github.com/rdkcentral/Thunder/commit/cdd13715a) | Backport of Thunder PR 1602: resolve the ABBA deadlock between RPC::Administrator and ProxyStub::UnknownProxy ([#2356](https://github.com/rdkcentral/Thunder/pull/2356)) |
-| [482bdc8ea](https://github.com/rdkcentral/Thunder/commit/482bdc8ea) | Updating minimum cmake version required to 3.15 |
-| [491986d34](https://github.com/rdkcentral/Thunder/commit/491986d34) | Sync plugin registration by default / Revoke fix ([#2378](https://github.com/rdkcentral/Thunder/pull/2378)) |
