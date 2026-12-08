@@ -393,6 +393,11 @@ POP_WARNING()
             ~Minion() = default;
 
         public:
+            bool IsExecutingJob(const ProxyType<IDispatch>& job) {
+                ASSERT(job.IsValid());
+                Core::SafeSyncType<Core::CriticalSection> lock(_adminLock);
+                return (_currentRequest == job);
+            }
             bool IsActive() const {
                 Core::SafeSyncType<Core::CriticalSection> lock(_adminLock);
                 return (_currentRequest.IsValid());
@@ -698,6 +703,7 @@ POP_WARNING()
             ASSERT(job.IsValid() == true);
 
             if (_queue.Remove(job) == true) {
+
 #ifdef THUNDER_CORE_WORKERPOOL_WATCHDOG
                 JobDequeued();
 #endif
@@ -710,8 +716,8 @@ POP_WARNING()
                 while ((result == ERROR_UNKNOWN_KEY) && (index != _units.end())) {
                     // If we are the running job, no need to revoke ourselves, I guess we know what we are doing :-)
                     // and we would cause a deadlock if we are waiting for our selves to complete :-)
-                    if (index->Id() == Thread::ThreadId()) {
-                        result = ERROR_NONE;
+                    if (index->Id() == Thread::ThreadId() ) {
+                        result = (index->Me().IsExecutingJob(job) ? ERROR_NONE: ERROR_UNKNOWN_KEY);
                     }
                     else {
                         uint32_t outcome = index->Me().Completed(job, waitTime);
