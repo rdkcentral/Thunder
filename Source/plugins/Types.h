@@ -467,7 +467,7 @@ POP_WARNING()
         {
             return (_monitor.IsOperational());
         }
-        uint32_t Open(PluginHost::IShell* shell, const string& callsign, const OpenMode mode = OpenMode::SYNCHRONOUS)
+        uint32_t Open(PluginHost::IShell* shell, const string& callsign, const OpenMode mode = OpenMode::ASYNCHRONOUS)
         {
             ASSERT(_shell == nullptr);
             ASSERT(_job.IsIdle() == true);
@@ -497,7 +497,7 @@ POP_WARNING()
             if(_shell != nullptr) {
                 if (_mode == OpenMode::ASYNCHRONOUS) {
                     _job.Revoke();
-		}
+                }
                 _monitor.Unregister(_shell);
                 _shell->Release();
                 _shell = nullptr;
