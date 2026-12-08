@@ -278,7 +278,7 @@ Messaging can capture everything the process writes to standard output and/or st
 ```
 
 * `stdout` - redirect standard output. If omitted, standard output is redirected only when Thunder runs in the background
-* `stderr` - redirect standard error. Disabled by default
+* `stderr` - redirect standard error. If omitted, redirection is enabled; set to `false` to disable
 
 !!! warning
 	When a stream is redirected, whatever its captured lines are routed to must **not** write back to that same stream. Otherwise every line is captured again, routed again and written again, resulting in an endless feedback loop that floods the output, keeps the messaging thread busy and may eventually block all writers once the redirect pipe is full. There is no runtime protection against this; avoiding such a configuration is the responsibility of whoever enables the redirection.
