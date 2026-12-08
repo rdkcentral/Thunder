@@ -87,9 +87,6 @@ None.
 
 ### Breaking Changes
 
-- **`PluginSmartInterfaceType::Open()` is synchronous by default.** Code relying on the registration being completed later (asynchronously) from a worker pool job must pass `OpenMode::ASYNCHRONOUS`. See above.
-- **COM-RPC (`RPC::Administrator` / `ProxyStub::UnknownProxy`) internals changed.** Some members of `IUnknown.h` / `Administrator.h` are now private or were split (e.g. `Invalidate`, `LinkId`, `QueryInterface`, `RegisterUnknown`/`UnregisterUnknown`). Public interface signatures remain unchanged, but any out-of-tree code that used these internals must be updated. Thunder and plugin libraries should be rebuilt against R4.4.9.
-
-Other than the items above, Thunder R4.4.9 does not introduce breaking changes relative to R4.4.8. The new watchdogs are disabled by default.
+None.
 
 ---
