@@ -42,23 +42,29 @@ namespace Core {
         , _windowSize(0)
         , _realBuffer(nullptr)
         , _alert(false)
+#ifdef __WINDOWS__
+        , _mutex(nullptr)
+        , _signal(nullptr)
+        , _event(nullptr)
+#endif
         , _administration(nullptr)
     {
         ASSERT((mode & Core::File::USER_WRITE) != 0);
 
-#ifdef __WINDOWS__
-        string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
-        _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
-        _signal = CreateSemaphore(nullptr, 0, 0x7FFFFFFF, (strippedName + ".signal").c_str());
-        _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
-#endif
-
         const uint64_t totalSize = _buffer.Size();
         if ((_buffer.IsValid() == true) && (_buffer.Buffer() != nullptr) && (totalSize >= sizeof(struct control)) && ((totalSize - sizeof(struct control)) <= 0xFFFFFFFF)) {
-            _administration = reinterpret_cast<struct control*>(_buffer.Buffer());
-            _realBuffer = (&(_buffer.Buffer()[sizeof(struct control)]));
 
-            if (bufferSize != 0) {
+#ifdef __WINDOWS__
+            bool initialized = InitializeSynchronization();
+            if (initialized == true) {
+#endif
+                _administration = reinterpret_cast<struct control*>(_buffer.Buffer());
+                _realBuffer = (&(_buffer.Buffer()[sizeof(struct control)]));
+#ifdef __WINDOWS__
+            }
+#endif
+
+            if ((bufferSize != 0) && (_administration != nullptr)) {
 
                 #ifndef __WINDOWS__
                 pthread_condattr_t cond_attr;
@@ -126,6 +132,11 @@ namespace Core {
         , _windowSize(bufferSize)
         , _realBuffer(nullptr)
         , _alert(false)
+#ifdef __WINDOWS__
+        , _mutex(nullptr)
+        , _signal(nullptr)
+        , _event(nullptr)
+#endif
         , _administration(nullptr)
     {
         // Adapt the offset to a system aligned pointer value :-)
@@ -141,17 +152,14 @@ namespace Core {
 
         // The window must fit in the buffer, hold at least the control block and its size must fit the 32 bit _size.
         if (((actual_offset + actual_bufferSize) <= totalSize) && (actual_bufferSize >= sizeof(struct control)) && ((actual_bufferSize - sizeof(struct control)) <= 0xFFFFFFFF)) {
+            bool initialized = _buffer.IsValid();
 #ifdef __WINDOWS__
-            string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
-            if (actual_offset != 0) {
-                strippedName = strippedName + '_' + Core::NumberType<uint32_t>(static_cast<uint32_t>(actual_offset)).Text();
+            if (initialized == true) {
+                initialized = InitializeSynchronization();
             }
-            _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
-            _signal = CreateSemaphore(nullptr, 0, 0x7FFFFFFF, (strippedName + ".signal").c_str());
-            _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
 #endif
 
-            if (_buffer.IsValid() == true) {
+            if (initialized == true) {
                 _realBuffer = &(_buffer.Buffer()[sizeof(struct control) + actual_offset]);
                 _administration = reinterpret_cast<struct control*>(&(_buffer.Buffer()[actual_offset]));
             }
@@ -231,13 +239,23 @@ namespace Core {
 
         if (loaded == false) {
             loaded = _buffer.Load();
+
             if (loaded == true) {
                 const uint64_t totalSize = _buffer.Size();
                 const uint64_t windowSize = ((_windowSize == 0) && (_offset <= totalSize)) ? totalSize - _offset : _windowSize;
+
                 loaded = ((_buffer.Buffer() != nullptr) && (_offset <= totalSize) && (windowSize <= (totalSize - _offset)) && (windowSize >= sizeof(struct control)) && ((windowSize - sizeof(struct control)) <= 0xFFFFFFFF));
+
                 if (loaded == true) {
-                    _realBuffer = &(_buffer.Buffer()[sizeof(struct control) + _offset]);
-                    _administration = reinterpret_cast<struct control*>(&(_buffer.Buffer()[_offset]));
+#ifdef __WINDOWS__
+                    loaded = InitializeSynchronization();
+                    if (loaded == true) {
+#endif
+                        _realBuffer = &(_buffer.Buffer()[sizeof(struct control) + _offset]);
+                        _administration = reinterpret_cast<struct control*>(&(_buffer.Buffer()[_offset]));
+#ifdef __WINDOWS__
+                    }
+#endif
                 } else {
                     TRACE_L1("CyclicBuffer window rejected: offset=%llu size=%llu total=%llu control=%zu\n",
                         static_cast<unsigned long long>(_offset), static_cast<unsigned long long>(windowSize),
@@ -248,6 +266,39 @@ namespace Core {
 
         return (loaded);
     }
+
+#ifdef __WINDOWS__
+    bool CyclicBuffer::InitializeSynchronization()
+    {
+        if (_mutex == nullptr) {
+            string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
+            if (_offset != 0) {
+                strippedName = strippedName + '_' + Core::NumberType<uint64_t>(_offset).Text();
+            }
+            _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
+            if (_mutex != nullptr) {
+                _signal = CreateSemaphore(nullptr, 0, 0x7FFFFFFF, (strippedName + ".signal").c_str());
+                if (_signal != nullptr) {
+                    _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
+                }
+            }
+
+            if ((_mutex == nullptr) || (_signal == nullptr) || (_event == nullptr)) {
+                TRACE_L1("CyclicBuffer synchronization creation failed: error=%lu\n", GetLastError());
+                if (_signal != nullptr) {
+                    CloseHandle(_signal);
+                    _signal = nullptr;
+                }
+                if (_mutex != nullptr) {
+                    CloseHandle(_mutex);
+                    _mutex = nullptr;
+                }
+            }
+        }
+
+        return ((_mutex != nullptr) && (_signal != nullptr) && (_event != nullptr));
+    }
+#endif
 
     void CyclicBuffer::Close()
     {

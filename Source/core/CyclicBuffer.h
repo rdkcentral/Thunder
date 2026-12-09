@@ -282,6 +282,10 @@ namespace Core {
         void Reevaluate();
         uint32_t SignalLock(const uint32_t waitTime);
 
+#ifdef __WINDOWS__
+        bool InitializeSynchronization();
+#endif
+
     private:
         enum state {
             UNLOCKED = 0x00,
