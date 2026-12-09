@@ -742,7 +742,10 @@ namespace Core {
     private:
         uint16_t Write(uint8_t stream[], const uint16_t length VARIABLE_IS_NOT_USED) const override
         {
-            uint16_t result = sizeof(struct ifaddrmsg) + 2 * (RTA_LENGTH(_node.Type() == NodeId::TYPE_IPV6 ? 16 : 4));
+            const bool ipv6 = (_node.Type() == NodeId::TYPE_IPV6);
+            const uint8_t addressSize = (ipv6 ? 16 : 4);
+
+            uint16_t result = sizeof(struct ifaddrmsg) + 2 * (RTA_LENGTH(addressSize));
 
             ASSERT(length >= result);
             ::memset(stream, 0, result);
@@ -751,23 +754,26 @@ namespace Core {
             Type(ADD == true ? RTM_NEWADDR : RTM_DELADDR);
 
             struct ifaddrmsg* message(reinterpret_cast<struct ifaddrmsg*>(stream));
-            message->ifa_family = (_node.Type() == NodeId::TYPE_IPV6 ? AF_INET6 : AF_INET);
+            message->ifa_family = (ipv6 ? AF_INET6 : AF_INET);
             message->ifa_prefixlen = _node.Mask();
             message->ifa_index = _network.Id();
             message->ifa_flags = IFA_F_PERMANENT;
             message->ifa_scope = RT_SCOPE_UNIVERSE;
 
-            const uint8_t* data = reinterpret_cast<const uint8_t*>(&static_cast<const struct sockaddr*>(_node)->sa_data[2]);
+            const struct sockaddr* address = _node;
+            const uint8_t* data = (ipv6
+                ? reinterpret_cast<const uint8_t*>(&reinterpret_cast<const struct sockaddr_in6*>(address)->sin6_addr)
+                : reinterpret_cast<const uint8_t*>(&reinterpret_cast<const struct sockaddr_in*>(address)->sin_addr));
 
             struct rtattr* attribs(reinterpret_cast<struct rtattr*>(stream + sizeof(struct ifaddrmsg)));
             attribs->rta_type = IFA_LOCAL;
-            attribs->rta_len = (_node.Type() == NodeId::TYPE_IPV6 ? RTA_LENGTH(16) : RTA_LENGTH(4));
-            memcpy(RTA_DATA(attribs), data, _node.Type() == NodeId::TYPE_IPV6 ? 16 : 4);
+            attribs->rta_len = RTA_LENGTH(addressSize);
+            memcpy(RTA_DATA(attribs), data, addressSize);
 
-            attribs = reinterpret_cast<struct rtattr*>(stream + sizeof(struct ifaddrmsg) + (RTA_LENGTH(_node.Type() == NodeId::TYPE_IPV6 ? 16 : 4)));
+            attribs = reinterpret_cast<struct rtattr*>(stream + sizeof(struct ifaddrmsg) + (RTA_LENGTH(addressSize)));
             attribs->rta_type = IFA_ADDRESS;
-            attribs->rta_len = (_node.Type() == NodeId::TYPE_IPV6 ? RTA_LENGTH(16) : RTA_LENGTH(4));
-            memcpy(RTA_DATA(attribs), data, _node.Type() == NodeId::TYPE_IPV6 ? 16 : 4);
+            attribs->rta_len = RTA_LENGTH(addressSize);
+            memcpy(RTA_DATA(attribs), data, addressSize);
 
             return (result);
         }
