@@ -26,9 +26,9 @@ namespace Core {
 
     namespace {
         //only if multiple if power of 2
-        int RoundUp(int numToRound, int multiple)
+        uint64_t RoundUp(const uint64_t numToRound, const uint64_t multiple)
         {
-            return (numToRound + multiple - 1) & -multiple;
+            return (numToRound + multiple - 1) & ~(multiple - 1);
         }
 
     }
@@ -38,11 +38,14 @@ namespace Core {
               fileName,
               (bufferSize == 0 ? (mode & (~File::CREATE)) : (mode | File::CREATE)),
               (bufferSize == 0 ? 0 : (bufferSize + sizeof(const control))))
+        , _offset(0)
+        , _windowSize(0)
         , _realBuffer(nullptr)
         , _alert(false)
         , _administration(nullptr)
     {
         ASSERT((mode & Core::File::USER_WRITE) != 0);
+
 #ifdef __WINDOWS__
         string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
         _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
@@ -50,7 +53,8 @@ namespace Core {
         _event = CreateEvent(nullptr, FALSE, FALSE, (strippedName + ".event").c_str());
 #endif
 
-        if (_buffer.IsValid() == true) {
+        const uint64_t totalSize = _buffer.Size();
+        if ((_buffer.IsValid() == true) && (_buffer.Buffer() != nullptr) && (totalSize >= sizeof(struct control)) && ((totalSize - sizeof(struct control)) <= 0xFFFFFFFF)) {
             _administration = reinterpret_cast<struct control*>(_buffer.Buffer());
             _realBuffer = (&(_buffer.Buffer()[sizeof(struct control)]));
 
@@ -110,29 +114,37 @@ namespace Core {
                     _administration->_roundCountModulo = _administration->_roundCountModulo >> 1;
                 }
             }
+        } else if (_buffer.IsValid() == true) {
+            TRACE_L1("CyclicBuffer mapping rejected: size=%llu control=%zu\n",
+                static_cast<unsigned long long>(totalSize), sizeof(struct control));
         }
     }
 
     CyclicBuffer::CyclicBuffer(Core::DataElementFile& buffer, const bool initiator, const uint32_t offset, const uint32_t bufferSize, const bool overwrite)
         : _buffer(buffer)
+        , _offset(RoundUp(offset, sizeof(void*)))
+        , _windowSize(bufferSize)
         , _realBuffer(nullptr)
         , _alert(false)
         , _administration(nullptr)
     {
         // Adapt the offset to a system aligned pointer value :-)
-        uint32_t actual_offset = RoundUp(offset, sizeof(void*));
-        uint32_t actual_bufferSize = 0;
+        // 64 bit arithmetic, so neither the alignment nor the range check below can wrap.
+        const uint64_t totalSize = _buffer.Size();
+        const uint64_t actual_offset = _offset;
+        uint64_t actual_bufferSize = 0;
         if (bufferSize == 0) {
-            actual_bufferSize = actual_offset <= static_cast<uint32_t>(_buffer.Size()) ? static_cast<uint32_t>(_buffer.Size() - actual_offset) : 0;
+            actual_bufferSize = actual_offset <= totalSize ? totalSize - actual_offset : 0;
         } else {
-            actual_bufferSize = bufferSize <= _buffer.Size() ? bufferSize : 0;
+            actual_bufferSize = bufferSize <= totalSize ? bufferSize : 0;
         }
 
-        if ((actual_offset + actual_bufferSize) <= _buffer.Size()) {
+        // The window must fit in the buffer, hold at least the control block and its size must fit the 32 bit _size.
+        if (((actual_offset + actual_bufferSize) <= totalSize) && (actual_bufferSize >= sizeof(struct control)) && ((actual_bufferSize - sizeof(struct control)) <= 0xFFFFFFFF)) {
 #ifdef __WINDOWS__
             string strippedName(Core::File::PathName(_buffer.Name()) + Core::File::FileName(_buffer.Name()));
             if (actual_offset != 0) {
-                strippedName = strippedName + '_' + Core::NumberType<uint32_t>(actual_offset).Text();
+                strippedName = strippedName + '_' + Core::NumberType<uint32_t>(static_cast<uint32_t>(actual_offset)).Text();
             }
             _mutex = CreateSemaphore(nullptr, 1, 1, (strippedName + ".mutex").c_str());
             _signal = CreateSemaphore(nullptr, 0, 0x7FFFFFFF, (strippedName + ".signal").c_str());
@@ -202,6 +214,10 @@ namespace Core {
                     _administration->_roundCountModulo = _administration->_roundCountModulo >> 1;
                 }
             }
+        } else {
+            TRACE_L1("CyclicBuffer window rejected: offset=%llu size=%llu total=%llu control=%zu\n",
+                static_cast<unsigned long long>(actual_offset), static_cast<unsigned long long>(actual_bufferSize),
+                static_cast<unsigned long long>(totalSize), sizeof(struct control));
         }
     }
 
@@ -216,8 +232,17 @@ namespace Core {
         if (loaded == false) {
             loaded = _buffer.Load();
             if (loaded == true) {
-                _realBuffer = (&(_buffer.Buffer()[sizeof(struct control)]));
-                _administration = reinterpret_cast<struct control*>(_buffer.Buffer());
+                const uint64_t totalSize = _buffer.Size();
+                const uint64_t windowSize = ((_windowSize == 0) && (_offset <= totalSize)) ? totalSize - _offset : _windowSize;
+                loaded = ((_buffer.Buffer() != nullptr) && (_offset <= totalSize) && (windowSize <= (totalSize - _offset)) && (windowSize >= sizeof(struct control)) && ((windowSize - sizeof(struct control)) <= 0xFFFFFFFF));
+                if (loaded == true) {
+                    _realBuffer = &(_buffer.Buffer()[sizeof(struct control) + _offset]);
+                    _administration = reinterpret_cast<struct control*>(&(_buffer.Buffer()[_offset]));
+                } else {
+                    TRACE_L1("CyclicBuffer window rejected: offset=%llu size=%llu total=%llu control=%zu\n",
+                        static_cast<unsigned long long>(_offset), static_cast<unsigned long long>(windowSize),
+                        static_cast<unsigned long long>(totalSize), sizeof(struct control));
+                }
             }
         }
 

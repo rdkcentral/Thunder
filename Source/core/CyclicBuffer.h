@@ -212,10 +212,11 @@ namespace Core {
         inline uint32_t Size() const
         {
             return (_administration->_size);
-        }        
+        }
+        // Reopens the originally configured buffer window.
         bool Open();
         void Close();
-      
+
         // THREAD SAFE
         // If there are threads blocked in the Lock, they can be relinquised by
         // calling this method. This method, will un-block, all blocking calls
@@ -290,6 +291,8 @@ namespace Core {
         };
 
         Core::DataElementFile _buffer;
+        const uint64_t _offset;
+        const uint32_t _windowSize;
         uint8_t* _realBuffer;
         bool _alert;
 
