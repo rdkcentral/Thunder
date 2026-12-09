@@ -566,16 +566,17 @@ namespace PluginHost {
                 ~ExternalAccess() override = default;
 
             public:
-                // Called on the (de)activation path only, never concurrently for one plugin. Intentionally not locked:
-                // Acquire() relies on the connector ordering described there instead.
                 void SetInterface(Core::IUnknown* plugin) {
                     ASSERT((_plugin == nullptr) ^ (plugin == nullptr));
                     _plugin = plugin;
                 }
 
             private:
-                // Called by the communicator when an external client asks for an interface. Not locked on purpose,
-                // as that would hold a lock across a call into plugin code (QueryInterface), risking a deadlock with deactivation.
+                // Called by the communicator when an external client asks for an interface. Reads _plugin without a lock.
+                // _plugin is set on activation, before the external endpoint is opened, and cleared on deactivation, after
+                // it is closed. Already connected clients can still reach this method while _plugin is being cleared and
+                // it is released. That window is accepted; locking here would hold a lock across a call into plugin code
+                // (QueryInterface), risking a deadlock with deactivation.
                 void* Acquire(const string& /* className */, const uint32_t interfaceId, const uint32_t /* versionId */) override {
                     ASSERT(interfaceId >= RPC::IDS::ID_EXTERNAL_INTERFACE_OFFSET);
                     ASSERT(_plugin != nullptr);
@@ -1672,7 +1673,6 @@ namespace PluginHost {
                     _precondition.Evaluate(events);
                     _termination.Evaluate(events);
 
-                    // Must be set before _external.Open() is called on activation.
                     _external.SetInterface(newIF);
 
                     _pluginHandling.Unlock();
@@ -1732,7 +1732,6 @@ namespace PluginHost {
                 _pluginHandling.Unlock();
 
                 if (currentIF != nullptr) {
-                    // The external connector is closed (Deactivate) or was never opened (failed activation) at this point, so no new requests reach Acquire().
                     _external.SetInterface(nullptr);
                     currentIF->Release();
                 }
