@@ -566,14 +566,19 @@ namespace PluginHost {
                 ~ExternalAccess() override = default;
 
             public:
+                // Called on the (de)activation path only, never concurrently for one plugin. Intentionally not locked:
+                // Acquire() relies on the connector ordering described there instead.
                 void SetInterface(Core::IUnknown* plugin) {
                     ASSERT((_plugin == nullptr) ^ (plugin == nullptr));
                     _plugin = plugin;
                 }
 
             private:
+                // Called by the communicator when an external client asks for an interface. Not locked on purpose,
+                // as that would hold a lock across a call into plugin code (QueryInterface), risking a deadlock with deactivation.
                 void* Acquire(const string& /* className */, const uint32_t interfaceId, const uint32_t /* versionId */) override {
                     ASSERT(interfaceId >= RPC::IDS::ID_EXTERNAL_INTERFACE_OFFSET);
+                    ASSERT(_plugin != nullptr);
                     return (interfaceId >= RPC::IDS::ID_EXTERNAL_INTERFACE_OFFSET ? _plugin->QueryInterface(interfaceId) : nullptr);
                 }
                 void Dangling(Danglings&& proxies) override {
@@ -916,6 +921,8 @@ namespace PluginHost {
             {
                 return (_metadata.Hash());
             }
+            // Reads _handler without a lock. Only safe if the caller knows the plugin cannot be activated
+            // or deactivated concurrently, e.g. when the activation state is guaranteed to be stable for the duration of the call.
             template <typename CLASSTYPE>
             inline CLASSTYPE* ClassType()
             {
@@ -1665,6 +1672,7 @@ namespace PluginHost {
                     _precondition.Evaluate(events);
                     _termination.Evaluate(events);
 
+                    // Must be set before _external.Open() is called on activation.
                     _external.SetInterface(newIF);
 
                     _pluginHandling.Unlock();
@@ -1724,6 +1732,7 @@ namespace PluginHost {
                 _pluginHandling.Unlock();
 
                 if (currentIF != nullptr) {
+                    // The external connector is closed (Deactivate) or was never opened (failed activation) at this point, so no new requests reach Acquire().
                     _external.SetInterface(nullptr);
                     currentIF->Release();
                 }
