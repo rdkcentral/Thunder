@@ -1604,6 +1604,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#standard-output-and-error-redirection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Standard output and error redirection
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3837,6 +3848,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#standard-output-and-error-redirection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Standard output and error redirection
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4277,7 +4299,7 @@
 <li>No serialization penalty between different processes</li>
 <li>Always getting full lines one after another since all messages are timestamped</li>
 <li>It is possible to redirect the messages to another output like, e.g., a console, syslog, a file or a network stream (in time to come, this will be particularly useful in the case of containers, and this is something we are working towards)</li>
-<li>In the near future, <em>standard out</em> and <em>standard error</em> will also be redirectable (also something that is in development)</li>
+<li><em>Standard out</em> and <em>standard error</em> can also be redirected into messaging (see <a href="#standard-output-and-error-redirection">Standard output and error redirection</a>)</li>
 </ul>
 <p>We are convinced that <code>Messaging</code> is much better suited for the development, and with some recent changes which will be described in the following sections, it is fully operational and enabled by default. We strongly believe that it is a good time to shed some more light on that functionality, since it is simple to use and yet very effective.</p>
 <h2 id="differences-between-the-message-types">Differences between the message types</h2>
@@ -4342,10 +4364,12 @@
 <span class="w">    </span><span class="k">else</span>
 <span class="cp">#endif</span>
 <span class="w">    </span><span class="p">{</span>
-<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">messageInfo</span><span class="p">.</span><span class="n">ToString</span><span class="p">(</span><span class="n">_abbreviate</span><span class="p">,</span><span class="w"> </span><span class="n">_time</span><span class="p">).</span><span class="n">c_str</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">message</span><span class="o">-&gt;</span><span class="n">Data</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">endl</span><span class="p">;</span>
+<span class="w">        </span><span class="c1">// Write to the original stdout, bypassing a possibly active redirect, to prevent a feedback loop</span>
+<span class="w">        </span><span class="n">ConsoleStandardOut</span><span class="o">::</span><span class="n">Instance</span><span class="p">().</span><span class="n">Format</span><span class="p">(</span><span class="n">_T</span><span class="p">(</span><span class="s">"%s%s</span><span class="se">\n</span><span class="s">"</span><span class="p">),</span><span class="w"> </span><span class="n">messageInfo</span><span class="p">.</span><span class="n">ToString</span><span class="p">(</span><span class="n">_abbreviate</span><span class="p">,</span><span class="w"> </span><span class="n">_time</span><span class="p">).</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="n">message</span><span class="o">-&gt;</span><span class="n">Data</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>The console output is written to the <em>original</em> standard output, so it is never captured again when standard output redirection is enabled (see <a href="#standard-output-and-error-redirection">Standard output and error redirection</a>).</p>
 <h2 id="how-to-adjust-messaging">How to adjust messaging</h2>
 <h3 id="configuration">Configuration</h3>
 <p>The main config file (<code>/etc/Thunder/config.json</code>) can be used to enable/disable the default messaging categories used for logging, tracing and warning reporting.</p>
@@ -4494,6 +4518,24 @@
 <span class="w">    </span><span class="nt">"messaging"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/path/to/messagingconfig.json"</span>
 <span class="p">}</span>
 </code></pre></div></p>
+</div>
+<h4 id="standard-output-and-error-redirection">Standard output and error redirection</h4>
+<p>Messaging can capture everything the process writes to standard output and/or standard error and turn each line into a message of the <code>StandardOut</code> or <code>StandardError</code> operational stream category. These messages are then routed like any other message (<code>handler</code>, <code>direct</code>, <code>external_direct</code> or <code>all</code>).</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">    </span><span class="nt">"messaging"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"stdout"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">        </span><span class="nt">"stderr"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>stdout</code> - redirect standard output. If omitted, standard output is redirected only when Thunder runs in the background</li>
+<li><code>stderr</code> - redirect standard error. If omitted, redirection is enabled; set to <code>false</code> to disable</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>When a stream is redirected, whatever its captured lines are routed to must <strong>not</strong> write back to that same stream. Otherwise every line is captured again, routed again and written again, resulting in an endless feedback loop that floods the output, keeps the messaging thread busy and may eventually block all writers once the redirect pipe is full. There is no runtime protection against this; avoiding such a configuration is the responsibility of whoever enables the redirection.</p>
+<p>Thunder's built-in outputs are safe: <code>DirectOutput</code> and the <code>MessageControl</code> console output write to the original standard output, bypassing the redirect. Care must be taken with anything else, in particular an <code>external_direct</code> adapter. For example, the RDK Logger adapter configured with a console appender writes to standard output, so <code>StandardOut</code> messages must not be routed to <code>external_direct</code> in that case.</p>
 </div>
 <p>Warning Reporting enables various runtime checks for potentially erroneous conditions and can be enabled on a per-category basis. These are typically time-based - i.e. a warning will be reported if something exceeded an allowable time. Each category can also have its own configuration to tune the thresholds for triggering the warning.</p>
 <div class="admonition warning">
