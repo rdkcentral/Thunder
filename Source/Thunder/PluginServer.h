@@ -572,8 +572,14 @@ namespace PluginHost {
                 }
 
             private:
+                // Called by the communicator when an external client asks for an interface. Reads _plugin without a lock.
+                // _plugin is set on activation, before the external endpoint is opened, and cleared on deactivation, after
+                // it is closed. Already connected clients can still reach this method while _plugin is being cleared and
+                // it is released. That window is accepted; locking here would hold a lock across a call into plugin code
+                // (QueryInterface), risking a deadlock with deactivation.
                 void* Acquire(const string& /* className */, const uint32_t interfaceId, const uint32_t /* versionId */) override {
                     ASSERT(interfaceId >= RPC::IDS::ID_EXTERNAL_INTERFACE_OFFSET);
+                    ASSERT(_plugin != nullptr);
                     return (interfaceId >= RPC::IDS::ID_EXTERNAL_INTERFACE_OFFSET ? _plugin->QueryInterface(interfaceId) : nullptr);
                 }
                 void Dangling(Danglings&& proxies) override {
@@ -916,6 +922,8 @@ namespace PluginHost {
             {
                 return (_metadata.Hash());
             }
+            // Reads _handler without a lock. Only safe if the caller knows the plugin cannot be activated
+            // or deactivated concurrently, e.g. when the activation state is guaranteed to be stable for the duration of the call.
             template <typename CLASSTYPE>
             inline CLASSTYPE* ClassType()
             {

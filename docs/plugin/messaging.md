@@ -8,7 +8,7 @@ There are of course several advantages of using this framework to deliver the me
 * No serialization penalty between different processes
 * Always getting full lines one after another since all messages are timestamped
 * It is possible to redirect the messages to another output like, e.g., a console, syslog, a file or a network stream (in time to come, this will be particularly useful in the case of containers, and this is something we are working towards)
-* In the near future, *standard out* and *standard error* will also be redirectable (also something that is in development)
+* *Standard out* and *standard error* can also be redirected into messaging (see [Standard output and error redirection](#standard-output-and-error-redirection))
 
 We are convinced that `Messaging` is much better suited for the development, and with some recent changes which will be described in the following sections, it is fully operational and enabled by default. We strongly believe that it is a good time to shed some more light on that functionality, since it is simple to use and yet very effective.
 
@@ -80,10 +80,13 @@ void DirectOutput::Output(const Core::Messaging::MessageInfo& messageInfo, const
     else
 #endif
     {
-        std::cout << messageInfo.ToString(_abbreviate, _time).c_str() << message->Data() << std::endl;
+        // Write to the original stdout, bypassing a possibly active redirect, to prevent a feedback loop
+        ConsoleStandardOut::Instance().Format(_T("%s%s\n"), messageInfo.ToString(_abbreviate, _time).c_str(), message->Data().c_str());
     }
 }
 ```
+
+The console output is written to the *original* standard output, so it is never captured again when standard output redirection is enabled (see [Standard output and error redirection](#standard-output-and-error-redirection)).
 
 ## How to adjust messaging
 
@@ -260,6 +263,27 @@ The global `output` setting controls the default destination for every message t
 		"messaging": "/path/to/messagingconfig.json"
 	}
 	```
+
+#### Standard output and error redirection
+
+Messaging can capture everything the process writes to standard output and/or standard error and turn each line into a message of the `StandardOut` or `StandardError` operational stream category. These messages are then routed like any other message (`handler`, `direct`, `external_direct` or `all`).
+
+```json
+{
+	"messaging": {
+		"stdout": true,
+		"stderr": true
+	}
+}
+```
+
+* `stdout` - redirect standard output. If omitted, standard output is redirected only when Thunder runs in the background
+* `stderr` - redirect standard error. If omitted, redirection is enabled; set to `false` to disable
+
+!!! warning
+	When a stream is redirected, whatever its captured lines are routed to must **not** write back to that same stream. Otherwise every line is captured again, routed again and written again, resulting in an endless feedback loop that floods the output, keeps the messaging thread busy and may eventually block all writers once the redirect pipe is full. There is no runtime protection against this; avoiding such a configuration is the responsibility of whoever enables the redirection.
+
+	Thunder's built-in outputs are safe: `DirectOutput` and the `MessageControl` console output write to the original standard output, bypassing the redirect. Care must be taken with anything else, in particular an `external_direct` adapter. For example, the RDK Logger adapter configured with a console appender writes to standard output, so `StandardOut` messages must not be routed to `external_direct` in that case.
 
 Warning Reporting enables various runtime checks for potentially erroneous conditions and can be enabled on a per-category basis. These are typically time-based - i.e. a warning will be reported if something exceeded an allowable time. Each category can also have its own configuration to tune the thresholds for triggering the warning.
 
