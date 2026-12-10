@@ -10,6 +10,11 @@ on:
         description: "Specifies the source type (e.g., local or test framework) for the workflow."
         required: true
         type: string
+      run_sanitizers:
+        description: "Also run the ASan and TSan builds (weekly schedule or manual run)."
+        required: false
+        type: boolean
+        default: false
 
 env:
   BUILD_TYPE: Debug
@@ -64,8 +69,18 @@ env:
 
 jobs:
   L2-tests:
-    name: Build and run L2 component/integration tests (with coverage)
+    name: Build and run L2 component/integration tests (${{ matrix.sanitizer }})
     runs-on: ubuntu-24.04
+    # Sanitizer runs are report-only until validated; the coverage run stays blocking.
+    continue-on-error: ${{ matrix.sanitizer != 'coverage' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # ASan/TSan run only when the caller sets run_sanitizers (weekly schedule or manual run).
+        sanitizer: ${{ inputs.run_sanitizers && fromJSON('["coverage","address","thread"]') || fromJSON('["coverage"]') }}
+    env:
+      ASAN_OPTIONS: detect_leaks=1
+      TSAN_OPTIONS: second_deadlock_stack=1
 
     steps:
       - name: Log trigger source
@@ -125,14 +140,22 @@ jobs:
       # The generator modules are found without extra flags: ThunderTools is installed into
       # the same prefix, and Thunder's CMakeLists.txt already adds <prefix>/include/Thunder/Modules.
       # L1-tests.yml and L2-tests.yml must use the same options so their coverage is comparable.
-      - name: Build Thunder with coverage
+      - name: Select build flags
+        run: |
+          case "${{ matrix.sanitizer }}" in
+            coverage)      flags="--coverage" ;;
+            address|thread) flags="-fsanitize=${{ matrix.sanitizer }} -fno-omit-frame-pointer -g" ;;
+          esac
+          echo "SANITIZER_FLAGS=${flags}" >> "${GITHUB_ENV}"
+
+      - name: Build Thunder
         run: |
           source venv/bin/activate
           cmake -G Ninja -S Thunder -B build/Thunder \
-          -DCMAKE_CXX_FLAGS="--coverage" \
-          -DCMAKE_C_FLAGS="--coverage" \
-          -DCMAKE_EXE_LINKER_FLAGS="--coverage" \
-          -DCMAKE_SHARED_LINKER_FLAGS="--coverage" \
+          -DCMAKE_CXX_FLAGS="${SANITIZER_FLAGS}" \
+          -DCMAKE_C_FLAGS="${SANITIZER_FLAGS}" \
+          -DCMAKE_EXE_LINKER_FLAGS="${SANITIZER_FLAGS}" \
+          -DCMAKE_SHARED_LINKER_FLAGS="${SANITIZER_FLAGS}" \
           -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
           -DCMAKE_INSTALL_PREFIX="${PWD}/install/usr" \
           -DBINDING="127.0.0.1" \
@@ -148,6 +171,7 @@ jobs:
       # Zero-count baseline of every instrumented Source/ file, so files that L2 never
       # executes still appear (at 0%) instead of being left out of the percentage.
       - name: Capture coverage baseline
+        if: ${{ matrix.sanitizer == 'coverage' }}
         run: |
           lcov --capture --initial \
           --directory build/Thunder/Source \
@@ -201,7 +225,7 @@ jobs:
 
 # --------- Coverage ---------
       - name: Generate coverage
-        if: ${{ always() }}
+        if: ${{ always() && matrix.sanitizer == 'coverage' }}
         run: |
           lcov --capture \
           --directory build/Thunder/Source \
@@ -223,7 +247,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: artifacts-L2-thunder
+          name: ${{ matrix.sanitizer == 'coverage' && 'artifacts-L2-thunder' || format('sanitizer-{0}-L2', matrix.sanitizer) }}
           path: |
             coverage/
             filtered_coverage.info

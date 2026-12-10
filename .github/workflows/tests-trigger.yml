@@ -8,14 +8,25 @@ on:
     branches: [ master, Development/L1L2Coverage ]
   pull_request:
     branches: [ master, Development/L1L2Coverage ]
+  schedule:
+    - cron: '0 3 * * 0'   # weekly, Sunday 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      run_sanitizers:
+        description: "Run the ASan and TSan builds in addition to coverage"
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   trigger-L1:
     uses: ./.github/workflows/L1-tests.yml
     with:
       caller_source: local
+      run_sanitizers: ${{ inputs.run_sanitizers || github.event.schedule == '0 3 * * 0' }}
 
   trigger-L2:
     uses: ./.github/workflows/L2-tests.yml
     with:
       caller_source: local
+      run_sanitizers: ${{ inputs.run_sanitizers || github.event.schedule == '0 3 * * 0' }}
