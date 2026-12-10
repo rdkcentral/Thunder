@@ -1068,6 +1068,8 @@ namespace PluginHost {
                 _adminLock.Unlock();
                 index->second->Deactivate(PluginHost::IShell::SHUTDOWN);
                 _adminLock.Lock();
+                // index stays valid outside the lock
+                // std::map iterators are only invalidated by erasing that very element, which only shutdown does
                 _services.erase(index);
             } 
         }

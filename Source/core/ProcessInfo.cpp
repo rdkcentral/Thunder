@@ -93,6 +93,8 @@ namespace Core {
             } else {
                 int fd;
 
+                // Not a TOCTOU: this is only a fallback after readlink() failed, nothing is assumed from that
+                // result and procpath is rewritten here, so this opens a different file than the one readlink() used.
                 // %u syntactically prevents path traversal
                 snprintf(procpath, sizeof(procpath), "/proc/%u/comm", pid);
 
