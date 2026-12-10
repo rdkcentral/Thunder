@@ -111,6 +111,7 @@ namespace Core {
                         }
                     }
 
+                    // The command loop above only exits with _offset < 8 when the buffer is full.
                     if (result < maxLength) {
                         ASSERT(_offset >= 8);
 
