@@ -78,8 +78,8 @@ jobs:
         # ASan/TSan run only when the caller sets run_sanitizers (weekly schedule or manual run).
         sanitizer: ${{ inputs.run_sanitizers && fromJSON('["coverage","address","thread"]') || fromJSON('["coverage"]') }}
     env:
-      ASAN_OPTIONS: detect_leaks=1
-      TSAN_OPTIONS: second_deadlock_stack=1
+      ASAN_OPTIONS: detect_leaks=1:log_path=${{ github.workspace }}/sanitizer-logs/asan
+      TSAN_OPTIONS: second_deadlock_stack=1:log_path=${{ github.workspace }}/sanitizer-logs/tsan
 
     steps:
       - name: Log trigger source
@@ -187,7 +187,7 @@ jobs:
         run: |
           export PATH="${GITHUB_WORKSPACE}/install/usr/bin:${PATH}"
           export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/install/usr/lib:${LD_LIBRARY_PATH}"
-          mkdir -p results
+          mkdir -p results sanitizer-logs
 
           L1_FILTER="-$(printf '%s' "${L2_CORE_TESTS}" | sed '/^[[:space:]]*$/d' | tr -d ' ' | paste -sd ':')"
 
@@ -244,16 +244,29 @@ jobs:
           -t "Thunder L1 coverage" \
           filtered_coverage.info
 
-      - name: Upload artifacts
-        if: ${{ always() }}
+      - name: Upload coverage artifacts
+        if: ${{ always() && matrix.sanitizer == 'coverage' }}
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.sanitizer == 'coverage' && 'artifacts-L1-thunder' || format('sanitizer-{0}-L1', matrix.sanitizer) }}
+          name: artifacts-L1-thunder
           path: |
             coverage/
             filtered_coverage.info
             rdkL1TestResultsWithoutValgrind.json
             results/
+          if-no-files-found: warn
+
+      # Sanitizer runs upload only when a test binary failed: the sanitizer reports plus the
+      # per-binary results that show which test failed.
+      - name: Upload sanitizer failure logs
+        if: ${{ always() && matrix.sanitizer != 'coverage' && steps.tests.outputs.failed == '1' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanitizer-${{ matrix.sanitizer }}-L1
+          path: |
+            sanitizer-logs/
+            results/
+            rdkL1TestResultsWithoutValgrind.json
           if-no-files-found: warn
 
       - name: Fail if any L1 test binary failed
