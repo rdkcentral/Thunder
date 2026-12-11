@@ -5254,9 +5254,11 @@ namespace PluginHost {
                             ASSERT(request->Service().IsValid() == true);
                             message->ImplicitCallsign(request->Service()->Callsign());
 
-                            bool allowed = security->Allowed(*message);
-                            if ((allowed == true) && (request->RestfulCall() == false)) {
-                                allowed = DesignatorAllowed(*message, request->Service()->Callsign());
+                            bool allowed = ((request->RestfulCall() == true) ||
+                                (DesignatorAllowed(*message, request->Service()->Callsign()) == true));
+
+                            if (allowed == true) {
+                                allowed = security->Allowed(*message);
                             }
 
                             if (allowed == false) {
@@ -5396,15 +5398,15 @@ namespace PluginHost {
 
                         message->ImplicitCallsign(_service->Callsign());
 
-                        PluginHost::Channel::Lock();
-                        securityClearance = _security->Allowed(*message);
-                        PluginHost::Channel::Unlock();
+                        securityClearance = DesignatorAllowed(*message, _service->Callsign());
 
-                        if ((securityClearance == true) &&
-                            (DesignatorAllowed(*message, _service->Callsign()) == false)) {
+                        if (securityClearance == true) {
+                            PluginHost::Channel::Lock();
+                            securityClearance = _security->Allowed(*message);
+                            PluginHost::Channel::Unlock();
+                        } else {
                             SYSLOG(Logging::Error, (_T("Security: JSON-RPC designator '%s' does not match URL service '%s'"),
                                 message->Designator.Value().c_str(), _service->Callsign().c_str()));
-                            securityClearance = false;
                         }
 
                         if (securityClearance == false) {
