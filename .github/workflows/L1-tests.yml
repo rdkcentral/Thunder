@@ -1,0 +1,239 @@
+name: L1-tests
+
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+    inputs:
+      caller_source:
+        description: "Specifies the source type (e.g., local or test framework) for the workflow."
+        required: true
+        type: string
+
+env:
+  BUILD_TYPE: Debug
+  REPO_NAME: "thunder"
+
+  # L1 = unit tests (in-process, collaborators mocked/faked, no peer process or transport).
+  #
+  # Thunder_test_core holds both L1 and L2 tests. L1 is "every test in Thunder_test_core
+  # EXCEPT the L2 tests below", so the L1 run uses this list as a negative gtest filter.
+  # A test added later is therefore run as L1 unless it is added here.
+  #
+  # KEEP THIS LIST IDENTICAL TO L2_CORE_TESTS IN L2-tests.yml.
+  # Suite.* = every test in that suite is L2. Suites that mix L1 and L2 list each L2 test.
+  L2_CORE_TESTS: |
+    COMRPC_Gap.EarlyAnnounce_UsesPublishedHostProcessId
+    COMRPC_Gap.InvokeTimeout_DisconnectsServerChannel
+    Core_CyclicBuffer.CheckSharePermissionsFromClonedProcess
+    Core_CyclicBuffer.CheckSharePermissionsFromForkedProcessWithoutOverwrite
+    Core_CyclicBuffer.CheckSharePermissionsFromForkedProcessWithoutOverwrite_UsingDataElementFile
+    Core_CyclicBuffer.CheckSharePermissionsFromForkedProcessWithoutOverwrite_UsingDataElementFile_WithOffset
+    Core_CyclicBuffer.DataExchange
+    Core_CyclicBuffer.WithOverWriteUsingFork
+    Core_CyclicBuffer.WithOverwriteUsingForksReversed
+    Core_CyclicBuffer.WithoutOverwriteUsingForksReversed
+    Core_DoorBell.*
+    Core_IPC.*
+    Core_JSONRPCLink_DSO.VtableInWebSocketLibrary
+    Core_MessageDispatcher.WriteAndReadDataAreEqualInDifferentProcesses
+    Core_RPC.*
+    Core_SharedBuffer.*
+    Core_Socket.*
+    HTTPJSONRPC.*
+    WebLink.*
+    WebSocket.*
+    WebSocketJSONRPC.*
+    test_socketport.concurrent_clients_echo_thread_safety
+    test_socketport.datagram_send_receive_domain_socket
+    test_socketport.is_suspended_observed_on_peer_half_close
+    test_socketport.is_suspended_observed_on_remote_closed_read
+    test_socketport.is_suspended_or_closed_after_remote_close
+    test_socketport.multiple_sequential_clients_on_same_server
+    test_socketport.received_node_populated_after_datagram_receive
+    test_socketport.remote_close_detected_by_client
+    test_socketport.remote_unexpected_close_triggers_statechange
+    test_socketport.socketlistner_accepts_incoming_connection
+    test_socketport.state_change_called_on_connect_and_disconnect
+    test_socketport.stream_connect_echo_close
+    test_socketport.trigger_causes_send_data_to_be_called
+    test_socketport.udp_ipv4_send_receive_loopback
+    test_synchronous.*
+
+jobs:
+  L1-tests:
+    name: Build and run L1 unit tests (with coverage)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Log trigger source
+        env:
+          CALLER_SOURCE: ${{ inputs.caller_source }}
+        run: |
+          echo "Trigger Source: ${CALLER_SOURCE}"
+
+# --------- Installing packages ---------
+      - name: Install system dependencies
+        uses: rdkcentral/ThunderTools/.github/actions/apt-dependencies@master
+        with:
+          architecture: tests64
+
+      - name: Install lcov
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lcov
+
+      - name: Set up Python environment
+        run: |
+          python3 -m venv venv
+          source venv/bin/activate
+          pip install --upgrade pip
+          pip install jsonref
+
+# --------- Checkout ---------
+      - name: Checkout Thunder
+        uses: actions/checkout@v5
+        with:
+          path: Thunder
+
+      - name: Checkout ThunderTools
+        uses: actions/checkout@v5
+        with:
+          path: ThunderTools
+          repository: rdkcentral/ThunderTools
+
+      - name: Log source revisions
+        run: |
+          git -C Thunder log -1 --format='Thunder: %H'
+          git -C ThunderTools log -1 --format='ThunderTools: %H'
+
+# --------- Build ---------
+      - name: Build ThunderTools
+        run: |
+          source venv/bin/activate
+          cmake -G Ninja -S ThunderTools -B build/ThunderTools \
+          -DCMAKE_CXX_FLAGS="-m64" \
+          -DCMAKE_C_FLAGS="-m64" \
+          -DCMAKE_INSTALL_PREFIX="${PWD}/install/usr"
+          cmake --build build/ThunderTools --target install
+
+      # Only the options the tests need, plus --coverage. Optional add-ons (Bluetooth,
+      # hibernate, local tracer, ...) are left at their default OFF: no test uses them, and
+      # compiling them in would add untested code to the coverage percentage.
+      # The generator modules are found without extra flags: ThunderTools is installed into
+      # the same prefix, and Thunder's CMakeLists.txt already adds <prefix>/include/Thunder/Modules.
+      # L1-tests.yml and L2-tests.yml must use the same options so their coverage is comparable.
+      - name: Build Thunder with coverage
+        run: |
+          source venv/bin/activate
+          cmake -G Ninja -S Thunder -B build/Thunder \
+          -DCMAKE_CXX_FLAGS="--coverage" \
+          -DCMAKE_C_FLAGS="--coverage" \
+          -DCMAKE_EXE_LINKER_FLAGS="--coverage" \
+          -DCMAKE_SHARED_LINKER_FLAGS="--coverage" \
+          -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
+          -DCMAKE_INSTALL_PREFIX="${PWD}/install/usr" \
+          -DBINDING="127.0.0.1" \
+          -DPORT="55555" \
+          -DINITV_SCRIPT=OFF \
+          -DBUILD_TESTS=ON \
+          -DENABLE_TEST_RUNTIME=ON \
+          -DMESSAGING_EXTERNAL_OUTPUT=ON \
+          -DMESSAGING_EXTERNAL_OUTPUT_USE_MOCK=ON
+          cmake --build build/Thunder --target install
+
+# --------- Coverage baseline ---------
+      # Zero-count baseline of every instrumented Source/ file, so files that L1 never
+      # executes still appear (at 0%) instead of being left out of the percentage.
+      - name: Capture coverage baseline
+        run: |
+          lcov --capture --initial \
+          --directory build/Thunder/Source \
+          --base-directory Thunder \
+          --include "${GITHUB_WORKSPACE}/Thunder/Source/*" \
+          --ignore-errors mismatch,unused \
+          --output-file coverage_base.info
+
+# --------- Run L1 tests ---------
+      # Every binary runs even if an earlier one fails, so coverage and results are always
+      # produced. The job is failed at the end if any binary failed.
+      - name: Run L1 unit tests
+        id: tests
+        run: |
+          export PATH="${GITHUB_WORKSPACE}/install/usr/bin:${PATH}"
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/install/usr/lib:${LD_LIBRARY_PATH}"
+          mkdir -p results
+
+          L1_FILTER="-$(printf '%s' "${L2_CORE_TESTS}" | sed '/^[[:space:]]*$/d' | tr -d ' ' | paste -sd ':')"
+
+          status=0
+          run() {
+            local name="$1"; shift
+            echo "::group::${name}"
+            GTEST_OUTPUT="json:${GITHUB_WORKSPACE}/results/${name}.json" "$@" || { echo "::error::${name} failed"; status=1; }
+            echo "::endgroup::"
+          }
+
+          run Thunder_test_core                      Thunder_test_core --gtest_filter="${L1_FILTER}"
+          run Thunder_test_tests                     Thunder_test_tests
+          run Thunder_test_messaging_external_output Thunder_test_messaging_external_output
+          run test_WorkerPool_SelfResubmit           test_WorkerPool_SelfResubmit
+
+          echo "failed=${status}" >> "${GITHUB_OUTPUT}"
+
+      - name: Merge test results
+        if: ${{ always() }}
+        run: |
+          python3 - <<'EOF'
+          import glob, json
+          merged = {"tests": 0, "failures": 0, "disabled": 0, "errors": 0, "testsuites": []}
+          for path in sorted(glob.glob("results/*.json")):
+              with open(path) as f:
+                  data = json.load(f)
+              for key in ("tests", "failures", "disabled", "errors"):
+                  merged[key] += data.get(key, 0)
+              merged["testsuites"].extend(data.get("testsuites", []))
+          merged["name"] = "AllTests"
+          with open("rdkL1TestResultsWithoutValgrind.json", "w") as f:
+              json.dump(merged, f, indent=2)
+          print(f"L1: {merged['tests']} tests, {merged['failures']} failures")
+          EOF
+
+# --------- Coverage ---------
+      - name: Generate coverage
+        if: ${{ always() }}
+        run: |
+          lcov --capture \
+          --directory build/Thunder/Source \
+          --base-directory Thunder \
+          --include "${GITHUB_WORKSPACE}/Thunder/Source/*" \
+          --ignore-errors mismatch,unused \
+          --output-file coverage_tests.info
+          lcov \
+          --add-tracefile coverage_base.info \
+          --add-tracefile coverage_tests.info \
+          --ignore-errors unused \
+          --output-file filtered_coverage.info
+          genhtml \
+          -o coverage \
+          -t "Thunder L1 coverage" \
+          filtered_coverage.info
+
+      - name: Upload artifacts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifacts-L1-thunder
+          path: |
+            coverage/
+            filtered_coverage.info
+            rdkL1TestResultsWithoutValgrind.json
+            results/
+          if-no-files-found: warn
+
+      - name: Fail if any L1 test binary failed
+        if: ${{ steps.tests.outputs.failed == '1' }}
+        run: |
+          echo "::error::One or more L1 test binaries failed. See the 'Run L1 unit tests' step."
+          exit 1

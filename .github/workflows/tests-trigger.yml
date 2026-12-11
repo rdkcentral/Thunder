@@ -1,0 +1,21 @@
+permissions:
+  contents: read
+# The coverage portal looks up runs by this workflow name. Do not rename it.
+name: main-workflow
+
+on:
+  push:
+    branches: [ master, Development/L1L2Coverage ]
+  pull_request:
+    branches: [ master, Development/L1L2Coverage ]
+
+jobs:
+  trigger-L1:
+    uses: ./.github/workflows/L1-tests.yml
+    with:
+      caller_source: local
+
+  trigger-L2:
+    uses: ./.github/workflows/L2-tests.yml
+    with:
+      caller_source: local
