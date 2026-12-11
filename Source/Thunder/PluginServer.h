@@ -5136,6 +5136,13 @@ namespace PluginHost {
             }
 
         private:
+            bool DesignatorAllowed(const Core::JSONRPC::Message& message, const string& routedCallsign) const
+            {
+                const string designatorCallsign(Core::JSONRPC::Message::Callsign(message.Designator.Value()));
+                return ((routedCallsign == _parent.Services().ControllerCallsign()) || (designatorCallsign.empty() == true) ||
+                    (designatorCallsign == routedCallsign));
+            }
+
             bool Allowed(const string& pathParameter, const string& queryParameters)
             {
                 Core::URL::KeyValue options(queryParameters);
@@ -5241,9 +5248,17 @@ namespace PluginHost {
                         if (message.IsValid() == true) {
                             ASSERT(request->Service().IsValid() == true);
                             message->ImplicitCallsign(request->Service()->Callsign());
-                            if (security->Allowed(*message) == false) {
+
+                            bool allowed = ((request->RestfulCall() == true) ||
+                                (DesignatorAllowed(*message, request->Service()->Callsign()) == true));
+
+                            if (allowed == true) {
+                                allowed = security->Allowed(*message);
+                            }
+
+                            if (allowed == false) {
                                 request->Unauthorized();
-                        }
+                            }
                         }
                     }
                 }
@@ -5378,9 +5393,16 @@ namespace PluginHost {
 
                         message->ImplicitCallsign(_service->Callsign());
 
-                        PluginHost::Channel::Lock();
-                        securityClearance = _security->Allowed(*message);
-                        PluginHost::Channel::Unlock();
+                        securityClearance = DesignatorAllowed(*message, _service->Callsign());
+
+                        if (securityClearance == true) {
+                            PluginHost::Channel::Lock();
+                            securityClearance = _security->Allowed(*message);
+                            PluginHost::Channel::Unlock();
+                        } else {
+                            SYSLOG(Logging::Error, (_T("Security: JSON-RPC designator '%s' does not match URL service '%s'"),
+                                message->Designator.Value().c_str(), _service->Callsign().c_str()));
+                        }
 
                         if (securityClearance == false) {
                             // Oopsie daisy we are not allowed to handle this request.
