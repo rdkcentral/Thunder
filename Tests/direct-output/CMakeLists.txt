@@ -25,7 +25,7 @@ target_include_directories(DirectOutputBenchmark
     PRIVATE
         ${CMAKE_SOURCE_DIR}/Source
         ${CMAKE_SOURCE_DIR}/Source/core
-        ${CMAKE_BINARY_DIR}/Source/core/generated/core)
+        ${CMAKE_BINARY_DIR}/Source/core/meta)
 
 target_link_libraries(DirectOutputBenchmark
     PRIVATE

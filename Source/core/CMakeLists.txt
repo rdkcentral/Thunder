@@ -20,15 +20,15 @@ include(CompileSettings)
 
 configure_file(
     "${CMAKE_CURRENT_SOURCE_DIR}/WarningReportingConfig.h.in"
-    "${CMAKE_CURRENT_BINARY_DIR}/generated/core/WarningReportingConfig.h"
+    "${CMAKE_CURRENT_BINARY_DIR}/meta/core/WarningReportingConfig.h"
     @ONLY)
 
 find_package(Threads REQUIRED)
 find_package(ExecInfo)
 find_package(LIBRT)
 
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Version.h.in" "${CMAKE_CURRENT_BINARY_DIR}/generated/core/Version.h" @ONLY)
-message(VERBOSE "Generated ${CMAKE_CURRENT_BINARY_DIR}/generated/core/Version.h")
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Version.h.in" "${CMAKE_CURRENT_BINARY_DIR}/meta/core/Version.h" @ONLY)
+message(VERBOSE "Generated ${CMAKE_CURRENT_BINARY_DIR}/meta/core/Version.h")
 
 add_library(${TARGET}
         Module.cpp
@@ -160,7 +160,8 @@ set(PUBLIC_HEADERS
         MessageStore.h
         Errors.h
         ExtraNumberDefinitions.h
-        ${CMAKE_CURRENT_BINARY_DIR}/generated/core/Version.h
+        ${CMAKE_CURRENT_BINARY_DIR}/meta/core/Version.h
+        ${CMAKE_CURRENT_BINARY_DIR}/meta/core/WarningReportingConfig.h
         )
 
 target_compile_options (${TARGET} PRIVATE -Wno-psabi)
@@ -305,8 +306,7 @@ endif()
 
 target_include_directories( ${TARGET}
         PUBLIC
-          $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/generated>
-          $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/generated/core>
+          $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/meta>
           $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../> #core.h
           $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/${NAMESPACE}>)
 
@@ -345,10 +345,6 @@ install(
         PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${NAMESPACE}/core COMPONENT ${NAMESPACE}_Development   
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${NAMESPACE}
 )
-
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/generated/core/WarningReportingConfig.h"
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${NAMESPACE}/core
-    COMPONENT ${NAMESPACE}_Development)
 
 # ===========================================================================================
 # Install METADATA:

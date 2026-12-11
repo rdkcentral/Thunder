@@ -314,6 +314,8 @@ cmake -DSLIM_WARNING_REPORTING=ON \
 
 These build-time defaults also apply when using full Warning Reporting; per-category runtime configuration can override them.
 
+CMake generates `core/WarningReportingConfig.h` alongside `core/Version.h` in the `meta` folder of the build tree and installs both with the other core headers. Visual Studio builds use the default headers in `ThunderOnWindows/include/bridge/meta/core` instead.
+
 ### Runtime
 
 It is also possible to use the `MessageControl` plugin to edit the configuration values at runtime. At the moment, it is possible to enable/disable any category at runtime, either globally for logging and warning reporting, or individually per plugin for the tracing messages. This can be achieved by either using the ThunderUI or doing a simple JSON-RPC call. In the example below, there is a request to enable traces from the `Information` category in the `BluetoothControl` plugin.

@@ -977,6 +977,6 @@ namespace std {
 #endif
 #endif
 
-#include "Version.h"
+#include "core/Version.h"
 
 #endif // __PORTABILITY_H
