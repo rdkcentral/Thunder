@@ -314,7 +314,7 @@ cmake -DSLIM_WARNING_REPORTING=ON \
 
 These build-time defaults also apply when using full Warning Reporting; per-category runtime configuration can override them.
 
-CMake generates `core/WarningReportingConfig.h` alongside `core/Version.h` in the `meta` folder of the build tree and installs both with the other core headers. Visual Studio builds use the default headers in `ThunderOnWindows/include/bridge/meta/core` instead.
+CMake generates `meta/WarningReportingConfig.h` alongside `meta/Version.h` in the core build folder and installs both to `core/meta`. Visual Studio builds use the default headers in `ThunderOnWindows/include/bridge/meta` instead.
 
 ### Runtime
 
