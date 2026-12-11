@@ -18,17 +18,21 @@
 set(TARGET ${NAMESPACE}Core)
 include(CompileSettings)
 
-configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/WarningReportingConfig.h.in"
-    "${CMAKE_CURRENT_BINARY_DIR}/meta/WarningReportingConfig.h"
-    @ONLY)
-
 find_package(Threads REQUIRED)
 find_package(ExecInfo)
 find_package(LIBRT)
 
-configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Version.h.in" "${CMAKE_CURRENT_BINARY_DIR}/meta/Version.h" @ONLY)
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/Version.h.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/meta/Version.h"
+    @ONLY)
 message(VERBOSE "Generated ${CMAKE_CURRENT_BINARY_DIR}/meta/Version.h")
+
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/WarningReportingConfig.h.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/meta/WarningReportingConfig.h"
+    @ONLY)
+message(VERBOSE "Generated ${CMAKE_CURRENT_BINARY_DIR}/meta/WarningReportingConfig.h")
 
 add_library(${TARGET}
         Module.cpp
