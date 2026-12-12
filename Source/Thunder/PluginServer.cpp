@@ -1462,6 +1462,7 @@ namespace PluginHost {
             destructor->Stopped();
             _services.Close();
             _dispatcher.Stop();
+            _dispatcher.WaitForStop();
             destructor->Release();
         }
         _inputHandler.Deinitialize();
