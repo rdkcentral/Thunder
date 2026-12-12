@@ -842,9 +842,13 @@ POP_WARNING()
         if (m_structInfo.IPV4Socket.sin_family == AF_INET) {
             return ((htonl(m_structInfo.IPV4Socket.sin_addr.s_addr) & 0xFF000000) == 0x7F000000);
         } else if (m_structInfo.IPV6Socket.sin6_family == AF_INET6) {
+            if (IN6_IS_ADDR_V4MAPPED(&m_structInfo.IPV6Socket.sin6_addr)) {
+                return (m_structInfo.IPV6Socket.sin6_addr.s6_addr[12] == 127);
+            }
+
             uint8_t index = sizeof(m_structInfo.IPV6Socket.sin6_addr.s6_addr) - 1;
 
-            if (m_structInfo.IPV6Socket.sin6_addr.s6_addr[index] == '1') {
+            if (m_structInfo.IPV6Socket.sin6_addr.s6_addr[index] == 1) {
 
                 while (index > 0) {
                     if (m_structInfo.IPV6Socket.sin6_addr.s6_addr[index - 1] != 0) {
