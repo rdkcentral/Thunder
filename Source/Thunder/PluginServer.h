@@ -5249,14 +5249,15 @@ namespace PluginHost {
                             ASSERT(request->Service().IsValid() == true);
                             message->ImplicitCallsign(request->Service()->Callsign());
 
-                            bool allowed = ((request->RestfulCall() == true) ||
+                            const bool designatorAllowed = ((request->RestfulCall() == true) ||
                                 (DesignatorAllowed(*message, request->Service()->Callsign()) == true));
 
-                            if (allowed == true) {
-                                allowed = security->Allowed(*message);
+                            if (designatorAllowed == false) {
+                                SYSLOG(Logging::Error, (_T("Security: JSON-RPC designator '%s' does not match URL service '%s'"),
+                                    message->Designator.Value().c_str(), request->Service()->Callsign().c_str()));
                             }
 
-                            if (allowed == false) {
+                            if ((designatorAllowed == false) || (security->Allowed(*message) == false)) {
                                 request->Unauthorized();
                             }
                         }
