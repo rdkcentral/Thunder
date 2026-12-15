@@ -46,33 +46,32 @@
 namespace Thunder {
 namespace Core {
 
-static bool IsAddress(const TCHAR hostname[], const int family)
+static bool IsAddress(const string& hostname, const int family)
 {
     struct in6_addr address;
 
 #ifdef __WINDOWS__
-    return (::InetPton(family, hostname, &address) == 1);
+    return (::InetPton(family, hostname.c_str(), &address) == 1);
 #else
-    const std::string converted(Core::ToString(string(hostname)));
+    const std::string converted(Core::ToString(hostname));
     return (::inet_pton(family, converted.c_str(), &address) == 1);
 #endif
 }
 
-static bool IsIPv4Address(const TCHAR hostname[])
+static bool IsIPv4Address(const string& hostname)
 {
     return (IsAddress(hostname, AF_INET));
 }
 
-static bool IsIPv6Address(const TCHAR hostname[])
+static bool IsIPv6Address(const string& hostname)
 {
-    string address(hostname);
-    const size_t scope = address.find('%');
+    const size_t scope = hostname.find('%');
 
     if (scope != string::npos) {
-        address.resize(scope);
+        return (IsAddress(hostname.substr(0, scope), AF_INET6));
     }
 
-    return (IsAddress(address.c_str(), AF_INET6));
+    return (IsAddress(hostname, AF_INET6));
 }
 
 static bool IsNamedAddress(const string& hostname)
@@ -86,7 +85,7 @@ static bool IsNamedAddress(const string& hostname)
         address = address.substr(1, address.length() - 2);
     }
 
-    return ((IsIPv4Address(address.c_str()) == false) && (IsIPv6Address(address.c_str()) == false));
+    return ((IsIPv4Address(address) == false) && (IsIPv6Address(address) == false));
 }
 
 #if !defined (__WINDOWS__) && !defined(__APPLE__)
