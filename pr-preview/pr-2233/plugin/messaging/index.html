@@ -4593,6 +4593,7 @@
 <span class="w">    </span>-DWARNING_REPORTING_INVOKE_RPC_WARNING_BOUND<span class="o">=</span><span class="m">1000</span><span class="w"> </span>..
 </code></pre></div>
 <p>These build-time defaults also apply when using full Warning Reporting; per-category runtime configuration can override them.</p>
+<p>CMake generates <code>meta/WarningReportingConfig.h</code> alongside <code>meta/Version.h</code> in the core build folder and installs both to <code>core/meta</code>. Visual Studio builds use the default headers in <code>ThunderOnWindows/include/bridge/meta</code> instead.</p>
 <h3 id="runtime">Runtime</h3>
 <p>It is also possible to use the <code>MessageControl</code> plugin to edit the configuration values at runtime. At the moment, it is possible to enable/disable any category at runtime, either globally for logging and warning reporting, or individually per plugin for the tracing messages. This can be achieved by either using the ThunderUI or doing a simple JSON-RPC call. In the example below, there is a request to enable traces from the <code>Information</code> category in the <code>BluetoothControl</code> plugin.</p>
 <p><img alt="➡" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/27a1.svg" title=":arrow_right:" /> Request</p>
