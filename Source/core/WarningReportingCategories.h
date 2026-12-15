@@ -20,7 +20,7 @@
 #pragma once
 
 #include "Module.h"
-#include <core/WarningReportingConfig.h>
+#include "meta/WarningReportingConfig.h"
 #include <iostream>
 
 namespace Thunder {
