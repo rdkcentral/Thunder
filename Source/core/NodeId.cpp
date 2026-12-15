@@ -317,6 +317,7 @@ static bool IsNamedAddress(const string& hostname)
     {
 
         m_structInfo.IPV4Socket.sin_family = TYPE_UNSPECIFIED;
+        const string hostName(strHostName);
 
         // Convert the name to an IP structure address
         Resolve(Core::TextFragment(strHostName), defaultType);
@@ -328,14 +329,14 @@ static bool IsNamedAddress(const string& hostname)
 
         if (m_structInfo.IPV4Socket.sin_family == AF_INET) {
             m_structInfo.IPV4Socket.in_protocol = protocol;
-            if (IsIPv4Address(strHostName) == false) {
-                m_hostName = strHostName;
+            if (IsIPv4Address(hostName) == false) {
+                m_hostName = hostName;
             }
         }
         else if (m_structInfo.IPV4Socket.sin_family == AF_INET6) {
             m_structInfo.IPV6Socket.in_protocol = protocol;
-            if (IsIPv6Address(strHostName) == false) {
-                m_hostName = strHostName;
+            if (IsIPv6Address(hostName) == false) {
+                m_hostName = hostName;
             }
         }
 
@@ -351,12 +352,12 @@ static bool IsNamedAddress(const string& hostname)
     {
 
         m_structInfo.IPV4Socket.sin_family = TYPE_UNSPECIFIED;
+        string hostName(strHostName);
 
 #ifndef __WINDOWS__
         if (strchr(strHostName, '/') != nullptr) {
             // Seems like we have a path, so a domain socket is required....
 
-            string hostName(strHostName);
             // Check there is group indicator ','
             size_t position = hostName.find(",");
             if (position != string::npos) {
@@ -414,19 +415,24 @@ static bool IsNamedAddress(const string& hostname)
 
             if (m_structInfo.IPV4Socket.sin_family == AF_INET) {
                 m_structInfo.IPV4Socket.in_protocol = protocol;
-                if (IsIPv4Address(strHostName) == false) {
+                if (IsIPv4Address(hostName) == false) {
                     if (portNumber == nullptr) {
-                        m_hostName = strHostName;
+                        m_hostName = hostName;
                     }
                     else {
-                        m_hostName = string(strHostName).substr(0, static_cast<uint32_t>(portNumber - strHostName));;
+                        m_hostName = hostName.substr(0, static_cast<uint32_t>(portNumber - strHostName));
                     }
                 }
             }
             else if (m_structInfo.IPV4Socket.sin_family == AF_INET6) {
                 m_structInfo.IPV6Socket.in_protocol = protocol;
-                if (IsIPv6Address(strHostName) == false) {
-                    m_hostName = string(strHostName).substr(0, static_cast<uint32_t>(portNumber - strHostName));;
+                if (IsIPv6Address(hostName) == false) {
+                    if (portNumber == nullptr) {
+                        m_hostName = hostName;
+                    }
+                    else {
+                        m_hostName = hostName.substr(0, static_cast<uint32_t>(portNumber - strHostName));
+                    }
                 }
 
             }
