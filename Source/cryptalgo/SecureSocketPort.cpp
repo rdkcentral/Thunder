@@ -411,7 +411,7 @@ bool SecureSocketPort::Handler::ConfigurePeerIdentity()
     else if (result == true) {
         const string hostname(RemoteNode().HostName());
         result = ((SSL_set_tlsext_host_name(_ssl, hostname.c_str()) == 1) &&
-            (SSL_set1_host(_ssl, hostname.c_str()) == 1));
+            (X509_VERIFY_PARAM_set1_host(parameters, hostname.c_str(), hostname.size()) == 1));
     }
 
     return (result);
