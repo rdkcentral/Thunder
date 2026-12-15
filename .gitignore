@@ -57,5 +57,6 @@ Source/plugins/json/
 Thunder.cmake
 */*/generated/
 */*/*/generated/
+Source/core/meta/
 install_manifest.txt
 site/
