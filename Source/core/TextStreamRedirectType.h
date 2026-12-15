@@ -264,13 +264,17 @@ namespace Core {
             bool Close() {
                 if (_handle != nullptr) {
                     _flushall();
+                    // Restore the original first, so the pipe is no longer fed and Unregister() can not be held up by a Handle() that keeps draining it
                     if (::_dup2(_copy, _index) != -1) {
-                        ::_close(_copy);
+                        // Waits for an in-flight Handle(), which may still write to Origin(), so _copy must remain valid until after this
                         ResourceMonitor::Instance().Unregister(*this);
+                        const Core::IResource::handle copy = _copy;
+                        _copy = Core::IResource::INVALID;
+                        ::_close(copy);
                         ::CloseHandle(_handle);
                         _handle = nullptr;
+                        Reader::Flush();
                     }
-                    Reader::Flush();
                 }
                 return (_handle == nullptr);
             }
@@ -420,12 +424,15 @@ namespace Core {
 
                     ::fsync(_handle[0]);
 
+                    // Restore the original first, so the pipe is no longer fed and Unregister() can not be held up by a Handle() that keeps draining it
                     if (::dup2(_copy, _index) != -1) {
-                        ::close(_handle[0]);
-                        ::close(_copy);
+                        // Waits for an in-flight Handle(), which may still write to Origin(), so _copy must remain valid until after this
                         ResourceMonitor::Instance().Unregister(*this);
-                        _handle[0] = Core::IResource::INVALID;
+                        const Core::IResource::handle copy = _copy;
                         _copy = Core::IResource::INVALID;
+                        ::close(copy);
+                        ::close(_handle[0]);
+                        _handle[0] = Core::IResource::INVALID;
                         Reader::Flush();
                     }
                 }
@@ -498,11 +505,27 @@ namespace Core {
             if (length > 0) {
                 dst.resize(length);
                 vsnprintf((char*)dst.data(), dst.size() + 1, format, ap);
+                const TCHAR* data = dst.c_str();
+                int remaining = length;
+
+                while (remaining > 0) {
 #ifdef __WINDOWS__
-                _write(_channel.Origin(), dst.c_str(), length);
+                    const int written = ::_write(_channel.Origin(), data, static_cast<unsigned int>(remaining));
 #else
-                write(_channel.Origin(), dst.c_str(), length);
+                    const ssize_t written = ::write(_channel.Origin(), data, static_cast<size_t>(remaining));
 #endif
+                    if (written > 0) {
+                        data += written;
+                        remaining -= static_cast<int>(written);
+                    }
+                    else if ((written < 0) && (errno == EINTR)) {
+                        continue;
+                    }
+                    else {
+                        // A failed write cannot be reported from here, as that would go through this same output
+                        break;
+                    }
+                }
             }
             else {
                 dst = "Format error! format: ";

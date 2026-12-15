@@ -320,7 +320,7 @@ namespace PluginHost {
                     }
                 }
             }
-            void Event(JSONRPC& parent, const string event, const string& parameter, const SendIfMethod& sendifmethod) {
+            void Event(JSONRPC& parent, const string& event, const string& parameter, const SendIfMethod& sendifmethod) {
                 Destinations::iterator index(_designators.begin());
 
                 while (index != _designators.end()) {
@@ -343,7 +343,7 @@ namespace PluginHost {
                     }
                 }
             }
-            void Event(JSONRPC& parent, const string event, const string& parameter, const SendIfMethodIndexed& sendifmethod) {
+            void Event(JSONRPC& parent, const string& event, const string& parameter, const SendIfMethodIndexed& sendifmethod) {
                 Destinations::iterator index(_designators.begin());
 
                 while (index != _designators.end()) {
@@ -820,17 +820,13 @@ namespace PluginHost {
 
             if (method.empty() == false) {
 
-                string callsign;
                 string prefix;
                 string instanceId;
                 string methodName;
                 string index;
 
-                Core::JSONRPC::Message::Split(method, &callsign, nullptr, &prefix, &instanceId, &methodName, &index);
-
+                Core::JSONRPC::Message::Split(method, nullptr, nullptr, &prefix, &instanceId, &methodName, &index);
                 const string realMethod = Core::JSONRPC::Message::Join(prefix, methodName);
-
-                ASSERT((callsign.empty() == true) || (callsign == _callsign));
 
                 result = Core::ERROR_NONE;
                 Core::JSONRPC::Handler* handler(nullptr);
@@ -966,11 +962,11 @@ namespace PluginHost {
 
         Core::hresult Attach(IShell::IConnectionServer::INotification*& sink /* @out */, IShell* service) override
         {
-            ASSERT(_service == nullptr);
             ASSERT(service != nullptr);
 
             _adminLock.Lock();
 
+            ASSERT(_service == nullptr);
             _service = service;
             _service->AddRef();
             _callsign = _service->Callsign();
@@ -1346,7 +1342,7 @@ namespace PluginHost {
         }
 
     private:
-        void NotifyObservers(const uint32_t channel, const string event, const string& instanceId, const string& client, const string& index, const Status status) const
+        void NotifyObservers(const uint32_t channel, const string& event, const string& instanceId, const string& client, const string& index, const Status status) const
         {
             StatusCallbackMap::const_iterator it = _observers.find(event);
             if (it != _observers.cend()) {

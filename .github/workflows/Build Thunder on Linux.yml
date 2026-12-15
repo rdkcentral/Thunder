@@ -69,6 +69,9 @@ jobs:
     - name: Run test framework smoke test
       run: ${{env.path}} ${{env.lib}} thunder_test_runtime_smoke
 
+    - name: Run webserver end-to-end test
+      run: ${{env.path}} ${{env.lib}} Thunder_test_webserver Thunder
+
   ThunderInterfaces:
     needs: Thunder
     uses: rdkcentral/ThunderInterfaces/.github/workflows/Linux build template.yml@master

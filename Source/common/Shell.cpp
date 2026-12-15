@@ -25,7 +25,7 @@ namespace Thunder {
 
 namespace PluginHost
 {
-    void* IShell::Root(uint32_t & pid, const uint32_t waitTime, const string className, const uint32_t interface, const uint32_t version)
+    void* IShell::Root(uint32_t & pid, const uint32_t waitTime, const string& className, const uint32_t interface, const uint32_t version)
     {
         pid = 0;
         void* result = nullptr;

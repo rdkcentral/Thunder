@@ -895,6 +895,8 @@ namespace Thunder {
             private:
                 void FromConfig(const Config& config)
                 {
+                    const string empty;
+
                     // Helper to find an existing entry in _settings by exact metadata match,
                     // or emplace a new metadata-only entry and return a reference to it.
                     auto findOrEmplace = [this](const Core::Messaging::Metadata& info) -> Control& {
@@ -917,7 +919,7 @@ namespace Thunder {
                              typeValue <= static_cast<uint8_t>(Core::Messaging::Metadata::type::TELEMETRY);
                              ++typeValue) {
                             const Core::Messaging::Metadata::type type = static_cast<Core::Messaging::Metadata::type>(typeValue);
-                            Core::Messaging::Metadata wildcard(type, _T(""), _T(""));
+                            Core::Messaging::Metadata wildcard(type, empty, empty);
                             Control& entry = findOrEmplace(wildcard);
                             entry.SetRouting(config.Output.Value());
                         }
@@ -925,7 +927,7 @@ namespace Thunder {
 
                     auto applySection = [&](const Config::Section& section, const Core::Messaging::Metadata::type msgType) {
                         if (section.Output.IsSet() == true) {
-                            Core::Messaging::Metadata wildcard(msgType, _T(""), _T(""));
+                            Core::Messaging::Metadata wildcard(msgType, empty, empty);
                             Control& entry = findOrEmplace(wildcard);
                             entry.SetRouting(section.Output.Value());
                         }

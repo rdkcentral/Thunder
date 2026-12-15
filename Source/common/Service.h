@@ -124,6 +124,8 @@ namespace PluginHost {
         };
 
     public:
+        static std::vector<string> BuildLibrarySearchPaths(const string& systemRoot, const string& locator, const std::vector<string>& roots);
+
         // This object is created by the instance that instantiates the plugins. As the lifetime
         // of this object is controlled by the server, instantiating this object, do not allow
         // this obnject to be copied or created by any other instance.
@@ -283,7 +285,11 @@ namespace PluginHost {
         }
         inline bool IsHibernated() const
         {
+#ifdef HIBERNATE_SUPPORT_ENABLED
             return (_state == HIBERNATED);
+#else
+            return (false);
+#endif
         }
         inline bool HasError() const
         {
@@ -383,7 +389,7 @@ namespace PluginHost {
         }
         #endif
 
-        void FileToServe(const string& webServiceRequest, Web::Response& response, bool allowUnsafePath);
+        void FileToServe(const Web::Request& request, Web::Response& response, bool allowUnsafePath);
 
     private:
         mutable Core::CriticalSection _adminLock;

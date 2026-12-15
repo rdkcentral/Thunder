@@ -36,6 +36,7 @@ add_executable(${TEST_RUNNER_NAME}
    test_dec2strserialization.cpp
    #test_ipc.cpp
    test_ipcclient.cpp
+    test_ipcframing.cpp
    test_iso639.cpp
    test_iterator.cpp
    test_json_from_object.cpp
@@ -71,6 +72,7 @@ add_executable(${TEST_RUNNER_NAME}
    test_sharedbuffer.cpp
    test_singleton.cpp
    test_socketport.cpp
+   test_socketserver.cpp
    test_socketstreamjson.cpp
    test_socketstreamtext.cpp
    test_statetrigger.cpp
@@ -126,6 +128,7 @@ add_executable(${TEST_RUNNER_NAME}
    test_frametype.cpp
    test_hash.cpp
    test_hex2strserialization.cpp
+    test_ipcframing.cpp
    test_iso639.cpp
    test_iterator.cpp
    test_json_from_object.cpp
@@ -155,6 +158,7 @@ add_executable(${TEST_RUNNER_NAME}
    test_rectangle.cpp
    test_semaphore.cpp
    test_singleton.cpp
+   test_socketserver.cpp
    test_statetrigger.cpp
    test_stopwatch.cpp
    test_synchronize.cpp
@@ -177,6 +181,11 @@ set_source_files_properties(test_systeminfo.cpp PROPERTIES COMPILE_OPTIONS "-fex
 target_compile_definitions(${TEST_RUNNER_NAME}
    PRIVATE BUILD_DIR=\"${CMAKE_CURRENT_BINARY_DIR}\"
 )
+
+if(COMRPC_ABORT_ON_TIMEOUT)
+    target_compile_definitions(${TEST_RUNNER_NAME}
+        PRIVATE COMRPC_ABORT_ON_TIMEOUT)
+endif()
 
 if (APPLE)
     set(GTEST_LIBRARY GTest::gtest GTest::gtest_main)

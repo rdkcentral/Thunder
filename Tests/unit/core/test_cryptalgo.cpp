@@ -269,7 +269,7 @@ namespace Tests {
 
     // =====================================================================
     // Test Suite: Cryptalgo_AES
-    // Covers: AESEncryption, AESDecryption — ECB, CBC modes
+    // Covers: AESEncryption, AESDecryption — ECB, CBC, CFB128 modes
     // Report gap: Thunder's cryptalgo AES wrapper, key sizes, error paths
     // =====================================================================
 
@@ -306,6 +306,42 @@ namespace Tests {
         EXPECT_EQ(result, 0u);
 
         EXPECT_EQ(memcmp(plaintext, decrypted, 16), 0);
+    }
+
+    TEST(Cryptalgo_AES, CFB128_SplitEncryptionStaysWithinBuffers)
+    {
+        const uint8_t key[16] = {};
+        const uint8_t input[17] = {};
+        uint8_t firstOutput[1] = {};
+        uint8_t output[33];
+        ::memset(output, 0xa5, sizeof(output));
+
+        Crypto::AESEncryption enc(Crypto::aesType::AES_CFB128);
+        ASSERT_EQ(enc.Key(sizeof(key), key), Core::ERROR_NONE);
+        ASSERT_EQ(enc.Encrypt(sizeof(firstOutput), input, firstOutput), Core::ERROR_NONE);
+        ASSERT_EQ(enc.Encrypt(sizeof(input), input, output), Core::ERROR_NONE);
+
+        for (size_t index = sizeof(input); index < sizeof(output); ++index) {
+            EXPECT_EQ(output[index], 0xa5) << "Output guard byte " << index;
+        }
+    }
+
+    TEST(Cryptalgo_AES, CFB128_SplitDecryptionStaysWithinBuffers)
+    {
+        const uint8_t key[16] = {};
+        const uint8_t input[17] = {};
+        uint8_t firstOutput[1] = {};
+        uint8_t output[33];
+        ::memset(output, 0xa5, sizeof(output));
+
+        Crypto::AESDecryption dec(Crypto::aesType::AES_CFB128);
+        ASSERT_EQ(dec.Key(sizeof(key), key), Core::ERROR_NONE);
+        ASSERT_EQ(dec.Decrypt(sizeof(firstOutput), input, firstOutput), Core::ERROR_NONE);
+        ASSERT_EQ(dec.Decrypt(sizeof(input), input, output), Core::ERROR_NONE);
+
+        for (size_t index = sizeof(input); index < sizeof(output); ++index) {
+            EXPECT_EQ(output[index], 0xa5) << "Output guard byte " << index;
+        }
     }
 
     TEST(Cryptalgo_AES, CBC_128_EncryptDecrypt_RoundTrip)
