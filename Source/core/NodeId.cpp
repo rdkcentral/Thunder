@@ -317,7 +317,7 @@ static bool IsNamedAddress(const string& hostname)
     {
 
         m_structInfo.IPV4Socket.sin_family = TYPE_UNSPECIFIED;
-        const string hostName(strHostName);
+        string hostName(strHostName);
 
         // Convert the name to an IP structure address
         Resolve(Core::TextFragment(strHostName), defaultType);
@@ -330,13 +330,13 @@ static bool IsNamedAddress(const string& hostname)
         if (m_structInfo.IPV4Socket.sin_family == AF_INET) {
             m_structInfo.IPV4Socket.in_protocol = protocol;
             if (IsIPv4Address(hostName) == false) {
-                m_hostName = hostName;
+                m_hostName = std::move(hostName);
             }
         }
         else if (m_structInfo.IPV4Socket.sin_family == AF_INET6) {
             m_structInfo.IPV6Socket.in_protocol = protocol;
             if (IsIPv6Address(hostName) == false) {
-                m_hostName = hostName;
+                m_hostName = std::move(hostName);
             }
         }
 
@@ -417,7 +417,7 @@ static bool IsNamedAddress(const string& hostname)
                 m_structInfo.IPV4Socket.in_protocol = protocol;
                 if (IsIPv4Address(hostName) == false) {
                     if (portNumber == nullptr) {
-                        m_hostName = hostName;
+                        m_hostName = std::move(hostName);
                     }
                     else {
                         m_hostName = hostName.substr(0, static_cast<uint32_t>(portNumber - strHostName));
@@ -428,7 +428,7 @@ static bool IsNamedAddress(const string& hostname)
                 m_structInfo.IPV6Socket.in_protocol = protocol;
                 if (IsIPv6Address(hostName) == false) {
                     if (portNumber == nullptr) {
-                        m_hostName = hostName;
+                        m_hostName = std::move(hostName);
                     }
                     else {
                         m_hostName = hostName.substr(0, static_cast<uint32_t>(portNumber - strHostName));
