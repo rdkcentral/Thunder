@@ -46,58 +46,46 @@
 namespace Thunder {
 namespace Core {
 
-static bool IsIPv4Address(const TCHAR hostname[]) {
-    bool result = true;
-    uint32_t index = 0;
-    uint16_t number = 0;
-    uint8_t delimiter = 0;
-    while ((result == true) && (hostname[index] != '\0')) {
-        if (isdigit(hostname[index])) {
-            number = (number * 10) + (hostname[index] - '0');
-            result = (number <= 0xFF);
-        }
-        else if (hostname[index] == '.') {
-            number = 0;
-            delimiter++;
-            result = (delimiter < 4);
-        }
-        else {
-            result = false;
-        }
-        index++;
-    }
+static bool IsAddress(const string& hostname, const int family)
+{
+    struct in6_addr address;
 
-    // last entry a dot and than no digit is not an IPv4 :-)
-    return (result && (index > 0) && (isdigit(hostname[index-1])));
+#ifdef __WINDOWS__
+    return (::InetPton(family, hostname.c_str(), &address) == 1);
+#else
+    const std::string converted(Core::ToString(hostname));
+    return (::inet_pton(family, converted.c_str(), &address) == 1);
+#endif
 }
 
-static bool IsIPv6Address(const TCHAR hostname[]) {
-    bool result = true;
-    uint32_t index = 0;
-    uint32_t number = 0;
-    uint8_t delimiter = 0;
-    while ((result == true) && (hostname[index] != '\0')) {
-        if (::isdigit(hostname[index])) {
-            number = (number * 16) + (hostname[index] - '0');
-            result = (number <= 0xFFFF);
-        }
-        else if (::isxdigit(hostname[index])) {
-            number = (number * 16) + ((::toupper(hostname[index]) - 'A') + 10);
-            result = (number <= 0xFFFF);
-        }
-        else if (hostname[index] == ':') {
-            number = 0;
-            delimiter++;
-            result = (delimiter < 8);
-        }
-        else {
-            result = false;
-        }
-        index++;
+static bool IsIPv4Address(const string& hostname)
+{
+    return (IsAddress(hostname, AF_INET));
+}
+
+static bool IsIPv6Address(const string& hostname)
+{
+    const size_t scope = hostname.find('%');
+
+    if (scope != string::npos) {
+        return (IsAddress(hostname.substr(0, scope), AF_INET6));
     }
 
-    // last entry a dot and than no digit is not an IPv4 :-)
-    return (result);
+    return (IsAddress(hostname, AF_INET6));
+}
+
+static bool IsNamedAddress(const string& hostname)
+{
+    if (hostname.empty() == true) {
+        return (false);
+    }
+
+    string address(hostname);
+    if ((address.front() == '[') && (address.back() == ']')) {
+        address = address.substr(1, address.length() - 2);
+    }
+
+    return ((IsIPv4Address(address) == false) && (IsIPv6Address(address) == false));
 }
 
 #if !defined (__WINDOWS__) && !defined(__APPLE__)
@@ -329,6 +317,7 @@ static bool IsIPv6Address(const TCHAR hostname[]) {
     {
 
         m_structInfo.IPV4Socket.sin_family = TYPE_UNSPECIFIED;
+        string hostName(strHostName);
 
         // Convert the name to an IP structure address
         Resolve(Core::TextFragment(strHostName), defaultType);
@@ -340,16 +329,18 @@ static bool IsIPv6Address(const TCHAR hostname[]) {
 
         if (m_structInfo.IPV4Socket.sin_family == AF_INET) {
             m_structInfo.IPV4Socket.in_protocol = protocol;
-            if (IsIPv4Address(strHostName) == false) {
-                m_hostName = strHostName;
+            if (IsIPv4Address(hostName) == false) {
+                m_hostName = std::move(hostName);
             }
         }
         else if (m_structInfo.IPV4Socket.sin_family == AF_INET6) {
             m_structInfo.IPV6Socket.in_protocol = protocol;
-            if (IsIPv6Address(strHostName) == false) {
-                m_hostName = strHostName;
+            if (IsIPv6Address(hostName) == false) {
+                m_hostName = std::move(hostName);
             }
         }
+
+        SetNamed(IsNamedAddress(m_hostName));
     }
 
     NodeId::NodeId(
@@ -361,12 +352,12 @@ static bool IsIPv6Address(const TCHAR hostname[]) {
     {
 
         m_structInfo.IPV4Socket.sin_family = TYPE_UNSPECIFIED;
+        string hostName(strHostName);
 
 #ifndef __WINDOWS__
         if (strchr(strHostName, '/') != nullptr) {
             // Seems like we have a path, so a domain socket is required....
 
-            string hostName(strHostName);
             // Check there is group indicator ','
             size_t position = hostName.find(",");
             if (position != string::npos) {
@@ -424,22 +415,29 @@ static bool IsIPv6Address(const TCHAR hostname[]) {
 
             if (m_structInfo.IPV4Socket.sin_family == AF_INET) {
                 m_structInfo.IPV4Socket.in_protocol = protocol;
-                if (IsIPv4Address(strHostName) == false) {
+                if (IsIPv4Address(hostName) == false) {
                     if (portNumber == nullptr) {
-                        m_hostName = strHostName;
+                        m_hostName = std::move(hostName);
                     }
                     else {
-                        m_hostName = string(strHostName).substr(0, static_cast<uint32_t>(portNumber - strHostName));;
+                        m_hostName = hostName.substr(0, static_cast<uint32_t>(portNumber - strHostName));
                     }
                 }
             }
             else if (m_structInfo.IPV4Socket.sin_family == AF_INET6) {
                 m_structInfo.IPV6Socket.in_protocol = protocol;
-                if (IsIPv6Address(strHostName) == false) {
-                    m_hostName = string(strHostName).substr(0, static_cast<uint32_t>(portNumber - strHostName));;
+                if (IsIPv6Address(hostName) == false) {
+                    if (portNumber == nullptr) {
+                        m_hostName = std::move(hostName);
+                    }
+                    else {
+                        m_hostName = hostName.substr(0, static_cast<uint32_t>(portNumber - strHostName));
+                    }
                 }
 
             }
+
+            SetNamed(IsNamedAddress(m_hostName));
         }
     }
 
@@ -547,6 +545,7 @@ static bool IsIPv6Address(const TCHAR hostname[]) {
 
         m_hostName.clear();
         m_group.clear();
+        SetNamed(false);
 
         // Give back our-selves.
         return (*this);
@@ -562,6 +561,7 @@ static bool IsIPv6Address(const TCHAR hostname[]) {
 
         m_hostName.clear();
         m_group.clear();
+        SetNamed(false);
 
         // Give back our-selves.
         return (*this);
@@ -669,6 +669,8 @@ static bool IsIPv6Address(const TCHAR hostname[]) {
             m_hostName.clear();
 #endif
 
+        SetNamed(false);
+
         // Give back our-selves.
         return (*this);
     }
@@ -702,6 +704,32 @@ static bool IsIPv6Address(const TCHAR hostname[]) {
         }
 
         return (m_hostName);
+    }
+
+    bool
+    NodeId::IsNamed() const
+    {
+        bool result = false;
+
+        if (m_structInfo.IPV4Socket.sin_family == AF_INET) {
+            result = m_structInfo.IPV4Socket.in_named;
+        }
+        else if (m_structInfo.IPV6Socket.sin6_family == AF_INET6) {
+            result = m_structInfo.IPV6Socket.in_named;
+        }
+
+        return (result);
+    }
+
+    void
+    NodeId::SetNamed(const bool named)
+    {
+        if (m_structInfo.IPV4Socket.sin_family == AF_INET) {
+            m_structInfo.IPV4Socket.in_named = named;
+        }
+        else if (m_structInfo.IPV6Socket.sin6_family == AF_INET6) {
+            m_structInfo.IPV6Socket.in_named = named;
+        }
     }
 
     string
@@ -805,6 +833,8 @@ POP_WARNING()
             break;
         }
 
+        result.SetNamed(false);
+
         return (result);
     }
     bool
@@ -842,9 +872,13 @@ POP_WARNING()
         if (m_structInfo.IPV4Socket.sin_family == AF_INET) {
             return ((htonl(m_structInfo.IPV4Socket.sin_addr.s_addr) & 0xFF000000) == 0x7F000000);
         } else if (m_structInfo.IPV6Socket.sin6_family == AF_INET6) {
+            if (IN6_IS_ADDR_V4MAPPED(&m_structInfo.IPV6Socket.sin6_addr)) {
+                return (m_structInfo.IPV6Socket.sin6_addr.s6_addr[12] == 127);
+            }
+
             uint8_t index = sizeof(m_structInfo.IPV6Socket.sin6_addr.s6_addr) - 1;
 
-            if (m_structInfo.IPV6Socket.sin6_addr.s6_addr[index] == '1') {
+            if (m_structInfo.IPV6Socket.sin6_addr.s6_addr[index] == 1) {
 
                 while (index > 0) {
                     if (m_structInfo.IPV6Socket.sin6_addr.s6_addr[index - 1] != 0) {
@@ -903,6 +937,8 @@ POP_WARNING()
         }
 #endif
 #endif
+
+        response.SetNamed(false);
 
         return (response);
     }
