@@ -18,6 +18,7 @@
  */
 
 #include "DirectOutput.h"
+#include "ConsoleStreamRedirect.h"
 
 namespace Thunder {
 
@@ -39,7 +40,8 @@ namespace Thunder {
             else
 #endif
             {
-                std::cout << messageInfo.ToString(_abbreviate, _time).c_str() << message->Data() << std::endl;
+                // Write to the original stdout, bypassing a possibly active redirect, to prevent a feedback loop
+                ConsoleStandardOut::Instance().Format(_T("%s%s\n"), messageInfo.ToString(_abbreviate, _time).c_str(), message->Data().c_str());
             }
         }
     } // namespace Messaging

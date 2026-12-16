@@ -572,8 +572,14 @@ namespace PluginHost {
                 }
 
             private:
+                // Called by the communicator when an external client asks for an interface. Reads _plugin without a lock.
+                // _plugin is set on activation, before the external endpoint is opened, and cleared on deactivation, after
+                // it is closed. Already connected clients can still reach this method while _plugin is being cleared and
+                // it is released. That window is accepted; locking here would hold a lock across a call into plugin code
+                // (QueryInterface), risking a deadlock with deactivation.
                 void* Acquire(const string& /* className */, const uint32_t interfaceId, const uint32_t /* versionId */) override {
                     ASSERT(interfaceId >= RPC::IDS::ID_EXTERNAL_INTERFACE_OFFSET);
+                    ASSERT(_plugin != nullptr);
                     return (interfaceId >= RPC::IDS::ID_EXTERNAL_INTERFACE_OFFSET ? _plugin->QueryInterface(interfaceId) : nullptr);
                 }
                 void Dangling(Danglings&& proxies) override {
@@ -916,6 +922,8 @@ namespace PluginHost {
             {
                 return (_metadata.Hash());
             }
+            // Reads _handler without a lock. Only safe if the caller knows the plugin cannot be activated
+            // or deactivated concurrently, e.g. when the activation state is guaranteed to be stable for the duration of the call.
             template <typename CLASSTYPE>
             inline CLASSTYPE* ClassType()
             {
@@ -5125,6 +5133,13 @@ namespace PluginHost {
             }
 
         private:
+            bool DesignatorAllowed(const Core::JSONRPC::Message& message, const string& routedCallsign) const
+            {
+                const string designatorCallsign(Core::JSONRPC::Message::Callsign(message.Designator.Value()));
+                return ((routedCallsign == _parent.Services().ControllerCallsign()) || (designatorCallsign.empty() == true) ||
+                    (designatorCallsign == routedCallsign));
+            }
+
             bool Allowed(const string& pathParameter, const string& queryParameters)
             {
                 Core::URL::KeyValue options(queryParameters);
@@ -5230,9 +5245,18 @@ namespace PluginHost {
                         if (message.IsValid() == true) {
                             ASSERT(request->Service().IsValid() == true);
                             message->ImplicitCallsign(request->Service()->Callsign());
-                            if (security->Allowed(*message) == false) {
+
+                            const bool designatorAllowed = ((request->RestfulCall() == true) ||
+                                (DesignatorAllowed(*message, request->Service()->Callsign()) == true));
+
+                            if (designatorAllowed == false) {
+                                SYSLOG(Logging::Error, (_T("Security: JSON-RPC designator '%s' does not match URL service '%s'"),
+                                    message->Designator.Value().c_str(), request->Service()->Callsign().c_str()));
+                            }
+
+                            if ((designatorAllowed == false) || (security->Allowed(*message) == false)) {
                                 request->Unauthorized();
-                        }
+                            }
                         }
                     }
                 }
@@ -5367,9 +5391,16 @@ namespace PluginHost {
 
                         message->ImplicitCallsign(_service->Callsign());
 
-                        PluginHost::Channel::Lock();
-                        securityClearance = _security->Allowed(*message);
-                        PluginHost::Channel::Unlock();
+                        securityClearance = DesignatorAllowed(*message, _service->Callsign());
+
+                        if (securityClearance == true) {
+                            PluginHost::Channel::Lock();
+                            securityClearance = _security->Allowed(*message);
+                            PluginHost::Channel::Unlock();
+                        } else {
+                            SYSLOG(Logging::Error, (_T("Security: JSON-RPC designator '%s' does not match URL service '%s'"),
+                                message->Designator.Value().c_str(), _service->Callsign().c_str()));
+                        }
 
                         if (securityClearance == false) {
                             // Oopsie daisy we are not allowed to handle this request.

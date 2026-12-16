@@ -1442,13 +1442,19 @@ namespace Thunder {
             NodeId newConnection;
             SOCKET result;
 
-            if (((result = Accept(newConnection)) != INVALID_SOCKET) && (SetNonBlocking(result) == true)) {
-                DestroySocket(m_Socket);
+            if ((result = Accept(newConnection)) != INVALID_SOCKET) {
+                if (SetNonBlocking(result) == true) {
+                    DestroySocket(m_Socket);
 
-                m_Socket = result;
-                m_State = (SocketPort::UPDATE | SocketPort::MONITOR | SocketPort::LINK | SocketPort::OPEN | SocketPort::READ | SocketPort::WRITESLOT);
+                    m_Socket = result;
+                    m_State = (SocketPort::UPDATE | SocketPort::MONITOR | SocketPort::LINK | SocketPort::OPEN | SocketPort::READ | SocketPort::WRITESLOT);
 
-                TRACE_L3("Socket %u constructed", static_cast<uint32_t>(m_Socket));
+                    TRACE_L3("Socket %u constructed", static_cast<uint32_t>(m_Socket));
+                } else {
+                    // Accepted, but unusable. Do not leak the descriptor and do not report a connection.
+                    DestroySocket(result);
+                    newConnection = NodeId();
+                }
             }
 
             return (newConnection);

@@ -689,6 +689,125 @@ namespace Core {
         }
     }
 
+    TEST(Core_CyclicBuffer, Using_DataElementFile_WindowSmallerThanControl)
+    {
+        const uint32_t mode =
+            ::Thunder::Core::File::Mode::USER_READ | ::Thunder::Core::File::Mode::USER_WRITE | ::Thunder::Core::File::Mode::USER_EXECUTE |
+            ::Thunder::Core::File::Mode::GROUP_READ | ::Thunder::Core::File::Mode::GROUP_WRITE |
+            ::Thunder::Core::File::CREATE | ::Thunder::Core::File::Mode::SHAREABLE;
+
+        std::string fileName {"cyclicbuffer01"};
+        const uint32_t fileSize = sizeof(::Thunder::Core::CyclicBuffer::control) + 50;
+        ::Thunder::Core::DataElementFile dataElementFile(fileName, mode, fileSize);
+
+        // Window is one byte smaller than the control block, size would underflow.
+        ::Thunder::Core::CyclicBuffer buffer(dataElementFile, true, 0, sizeof(::Thunder::Core::CyclicBuffer::control) - 1, false);
+        EXPECT_EQ(buffer.IsValid(), false);
+        EXPECT_FALSE(buffer.Open());
+        EXPECT_FALSE(buffer.IsValid());
+
+        buffer.Close();
+        EXPECT_EQ(IsFileExist(fileName.c_str()), false);
+    }
+
+    TEST(Core_CyclicBuffer, Using_DataElementFile_HugeOffsetDoesNotWrap)
+    {
+        const uint32_t mode =
+            ::Thunder::Core::File::Mode::USER_READ | ::Thunder::Core::File::Mode::USER_WRITE | ::Thunder::Core::File::Mode::USER_EXECUTE |
+            ::Thunder::Core::File::Mode::GROUP_READ | ::Thunder::Core::File::Mode::GROUP_WRITE |
+            ::Thunder::Core::File::CREATE | ::Thunder::Core::File::Mode::SHAREABLE;
+
+        std::string fileName {"cyclicbuffer01"};
+        const uint32_t fileSize = sizeof(::Thunder::Core::CyclicBuffer::control) + 50;
+        ::Thunder::Core::DataElementFile dataElementFile(fileName, mode, fileSize);
+
+        // Rounding up this offset overflowed the old int based RoundUp.
+        ::Thunder::Core::CyclicBuffer buffer(dataElementFile, true, 0xFFFFFFFFu, 0, false);
+        EXPECT_EQ(buffer.IsValid(), false);
+        EXPECT_FALSE(buffer.Open());
+        EXPECT_FALSE(buffer.IsValid());
+
+        buffer.Close();
+        EXPECT_EQ(IsFileExist(fileName.c_str()), false);
+    }
+
+    TEST(Core_CyclicBuffer, Open_PreservesOffsetAndWindow)
+    {
+        const uint32_t mode =
+            ::Thunder::Core::File::Mode::USER_READ | ::Thunder::Core::File::Mode::USER_WRITE |
+            ::Thunder::Core::File::Mode::SHAREABLE;
+        const std::string fileName {"cyclicbuffer_reopen_offset"};
+        const uint32_t controlSize = sizeof(::Thunder::Core::CyclicBuffer::control);
+        const uint32_t fileSize = sizeof(void*) + controlSize + 64;
+
+        for (const uint32_t windowSize : { 0u, controlSize + 32 }) {
+            ::Thunder::Core::DataElementFile original(fileName, mode | ::Thunder::Core::File::CREATE, fileSize);
+            ::Thunder::Core::CyclicBuffer buffer(original, true, 1, windowSize, false);
+            ASSERT_TRUE(buffer.IsValid());
+            buffer.Close();
+
+            ::Thunder::Core::DataElementFile replacement(fileName, mode | ::Thunder::Core::File::CREATE, fileSize);
+            ::Thunder::Core::CyclicBuffer writer(replacement, true, 1, windowSize, false);
+            ASSERT_TRUE(writer.IsValid());
+
+            ASSERT_TRUE(buffer.Open());
+            EXPECT_EQ(buffer.Size(), windowSize == 0 ? 64u : 32u);
+
+            const uint8_t input[] = { 1, 2, 3, 4 };
+            uint8_t output[sizeof(input)] = {};
+            EXPECT_EQ(buffer.Write(input, sizeof(input)), sizeof(input));
+            EXPECT_EQ(writer.Read(output, sizeof(output)), sizeof(output));
+            EXPECT_EQ(memcmp(input, output, sizeof(input)), 0);
+
+            buffer.Close();
+            EXPECT_FALSE(IsFileExist(fileName.c_str()));
+        }
+    }
+
+    TEST(Core_CyclicBuffer, FilenameConstructor_ValidatesMappingSize)
+    {
+        const uint32_t mode =
+            ::Thunder::Core::File::Mode::USER_READ | ::Thunder::Core::File::Mode::USER_WRITE |
+            ::Thunder::Core::File::Mode::SHAREABLE;
+        const std::string fileName {"cyclicbuffer_constructor_size"};
+        const uint32_t controlSize = sizeof(::Thunder::Core::CyclicBuffer::control);
+
+        for (const uint32_t fileSize : { 0u, controlSize - 1, controlSize, controlSize + 50 }) {
+            ::Thunder::Core::DataElementFile dataElementFile(fileName, mode | ::Thunder::Core::File::CREATE, fileSize);
+            ASSERT_TRUE(dataElementFile.IsValid());
+
+            ::Thunder::Core::CyclicBuffer buffer(fileName, mode, 0, false);
+            EXPECT_EQ(buffer.IsValid(), fileSize >= controlSize);
+
+            buffer.Close();
+            EXPECT_FALSE(IsFileExist(fileName.c_str()));
+        }
+    }
+
+    TEST(Core_CyclicBuffer, Open_ValidatesMappingSize)
+    {
+        const uint32_t mode =
+            ::Thunder::Core::File::Mode::USER_READ | ::Thunder::Core::File::Mode::USER_WRITE |
+            ::Thunder::Core::File::Mode::SHAREABLE;
+        const std::string fileName {"cyclicbuffer_open_size"};
+        const uint32_t controlSize = sizeof(::Thunder::Core::CyclicBuffer::control);
+
+        for (const uint32_t fileSize : { 0u, controlSize - 1, controlSize, controlSize + 50 }) {
+            ::Thunder::Core::CyclicBuffer buffer(fileName, mode, 0, false);
+            EXPECT_FALSE(buffer.IsValid());
+
+            ::Thunder::Core::DataElementFile dataElementFile(fileName, mode | ::Thunder::Core::File::CREATE, fileSize);
+            ASSERT_TRUE(dataElementFile.IsValid());
+
+            const bool expectedValid = (fileSize >= controlSize);
+            EXPECT_EQ(buffer.Open(), expectedValid);
+            EXPECT_EQ(buffer.IsValid(), expectedValid);
+
+            buffer.Close();
+            EXPECT_FALSE(IsFileExist(fileName.c_str()));
+        }
+    }
+
     TEST(Core_CyclicBuffer, Write_Overflow_WithoutOverWrite)
     {
         std::string bufferName {"cyclicbuffer01"};
