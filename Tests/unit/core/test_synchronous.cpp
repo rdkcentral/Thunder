@@ -68,7 +68,7 @@ namespace Core {
 
         virtual uint16_t Serialize(uint8_t stream[], const uint16_t length) const override
         {
-            uint16_t result = std::min(static_cast<uint16_t>(sizeof(_buffer) - _offset), length);
+            uint16_t result = std::min(static_cast<uint16_t>(_size - _offset), length);
             if (result > 0) {
 
                 ::memcpy(stream, &(_buffer[_offset]), result);
