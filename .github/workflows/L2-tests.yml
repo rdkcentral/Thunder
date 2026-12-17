@@ -75,7 +75,14 @@ jobs:
         # ASan/TSan run only when the caller sets run_sanitizers (weekly schedule or manual run).
         sanitizer: ${{ inputs.run_sanitizers && fromJSON('["coverage","address","thread"]') || fromJSON('["coverage"]') }}
     env:
-      ASAN_OPTIONS: detect_leaks=1:log_path=${{ github.workspace }}/sanitizer-logs/asan
+      # detect_odr_violation=0: ODR is the C++ One Definition Rule (a global may be defined only once).
+      # Thunder defines the global 'Plugins' in both libThunderPlugins.so and libThunderProxyStubs.so
+      # (Source/plugins/Module.cpp). ASan reports this as an ODR violation as
+      # soon as the server dlopen()s the proxy stubs and aborts the process, so thunder_test_runtime_smoke
+      # exits 1 before any test runs. Temporary: remove once the duplicate definition is fixed.
+      # log_path: Thunder redirects stderr once the server runs, so reports go to files and are
+      # printed by the 'Print sanitizer reports' step.
+      ASAN_OPTIONS: detect_leaks=1:detect_odr_violation=0:log_path=${{ github.workspace }}/sanitizer-logs/asan
       TSAN_OPTIONS: second_deadlock_stack=1:log_path=${{ github.workspace }}/sanitizer-logs/tsan
 
     steps:
@@ -110,6 +117,7 @@ jobs:
           repository: rdkcentral/ThunderTools
 
       - name: Log source revisions
+        if: ${{ !env.ACT }}
         run: |
           git -C Thunder log -1 --format='Thunder: %H'
           git -C ThunderTools log -1 --format='ThunderTools: %H'
@@ -195,6 +203,18 @@ jobs:
 
           echo "failed=${status}" >> "${GITHUB_OUTPUT}"
 
+      # The sanitizers write their reports to sanitizer-logs/ (log_path). Print them here as well,
+      # so a finding is visible in the run log and the files are still kept for the artifact.
+      - name: Print sanitizer reports
+        if: ${{ always() && matrix.sanitizer != 'coverage' && steps.tests.outputs.failed == '1' }}
+        run: |
+          shopt -s nullglob
+          for f in sanitizer-logs/*; do
+            echo "::group::${f}"
+            cat "${f}"
+            echo "::endgroup::"
+          done
+
       - name: Merge test results
         if: ${{ always() }}
         run: |
@@ -234,7 +254,7 @@ jobs:
           filtered_coverage.info
 
       - name: Upload coverage artifacts
-        if: ${{ always() && matrix.sanitizer == 'coverage' }}
+        if: ${{ always() && matrix.sanitizer == 'coverage' && !env.ACT }}
         uses: actions/upload-artifact@v4
         with:
           name: artifacts-L2-thunder
@@ -248,7 +268,7 @@ jobs:
       # Sanitizer runs upload only when a test binary failed: the sanitizer reports plus the
       # per-binary results that show which test failed.
       - name: Upload sanitizer failure logs
-        if: ${{ always() && matrix.sanitizer != 'coverage' && steps.tests.outputs.failed == '1' }}
+        if: ${{ always() && matrix.sanitizer != 'coverage' && !env.ACT && steps.tests.outputs.failed == '1' }}
         uses: actions/upload-artifact@v4
         with:
           name: sanitizer-${{ matrix.sanitizer }}-L2
