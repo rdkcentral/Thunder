@@ -94,6 +94,7 @@ jobs:
           repository: rdkcentral/ThunderTools
 
       - name: Log source revisions
+        if: ${{ !env.ACT }}
         run: |
           git -C Thunder log -1 --format='Thunder: %H'
           git -C ThunderTools log -1 --format='ThunderTools: %H'
@@ -209,7 +210,7 @@ jobs:
           filtered_coverage.info
 
       - name: Upload artifacts
-        if: ${{ always() }}
+        if: ${{ always() && !env.ACT }}
         uses: actions/upload-artifact@v4
         with:
           name: artifacts-L2-thunder
