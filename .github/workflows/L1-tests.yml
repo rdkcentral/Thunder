@@ -5,11 +5,6 @@ permissions:
 
 on:
   workflow_call:
-    inputs:
-      caller_source:
-        description: "Specifies the source type (e.g., local or test framework) for the workflow."
-        required: true
-        type: string
 
 env:
   BUILD_TYPE: Debug
@@ -67,12 +62,6 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Log trigger source
-        env:
-          CALLER_SOURCE: ${{ inputs.caller_source }}
-        run: |
-          echo "Trigger Source: ${CALLER_SOURCE}"
-
 # --------- Installing packages ---------
       - name: Install system dependencies
         uses: rdkcentral/ThunderTools/.github/actions/apt-dependencies@master

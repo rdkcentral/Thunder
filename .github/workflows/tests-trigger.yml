@@ -12,10 +12,6 @@ on:
 jobs:
   trigger-L1:
     uses: ./.github/workflows/L1-tests.yml
-    with:
-      caller_source: local
 
   trigger-L2:
     uses: ./.github/workflows/L2-tests.yml
-    with:
-      caller_source: local
