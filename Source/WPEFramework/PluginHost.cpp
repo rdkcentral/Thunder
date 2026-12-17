@@ -364,7 +364,6 @@ POP_WARNING()
 
     void ExitDaemonHandler(int signo)
     {
-        const char* segname = "";
         if (_background) {
             syslog(LOG_NOTICE, "Signal received %d. in process [%d]", signo, getpid());
         } else {
@@ -381,27 +380,6 @@ POP_WARNING()
             }
 
             ExitHandler::StartShutdown();
-        }
-        else if ( (signo == SIGSEGV)  || (signo == SIGABRT) ) {
-
-            // From here on we do the best we can do. Have no clue what failed, try to log as much as possible and on
-            // a subsequent segmentation fault, just handle it the old fashion way. The root cause has been logged
-            // by than!
-            sigaction(SIGSEGV, &_originalSegmentationHandler, nullptr);
-            sigaction(SIGABRT, &_originalAbortHandler, nullptr);
-
-
-            ExitHandler::DumpMetadata();
-            segname = (signo == SIGSEGV) ? "a segmentation fault" : (signo == SIGABRT) ? "an abort" : "";
-
-            if (_background) {
-                syslog(LOG_NOTICE, EXPAND_AND_QUOTE(APPLICATION_NAME) " shutting down due to %s signal. All relevant data dumped", segname);
-            } else {
-                fprintf(stderr, EXPAND_AND_QUOTE(APPLICATION_NAME) " shutting down due to %s signal. All relevant data dumped\n", segname);
-                fflush(stderr);
-            }
-
-            raise(signo);
         }
         else if (signo == SIGUSR1) {
             ExitHandler::DumpMetadata();

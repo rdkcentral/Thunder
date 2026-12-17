@@ -528,12 +528,6 @@ private:
         if ((signo == SIGTERM) || (signo == SIGQUIT)) {
 
             ProcessFlow::Abort();
-
-        } else if (signo == SIGSEGV) {
-            Logging::DumpException(_T("SEIGSEGV"));
-            // now invoke the default segfault handler
-            signal(signo, SIG_DFL);
-            kill(getpid(), signo);
         }
     }
     #endif
