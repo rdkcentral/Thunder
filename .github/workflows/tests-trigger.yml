@@ -22,11 +22,9 @@ jobs:
   trigger-L1:
     uses: ./.github/workflows/L1-tests.yml
     with:
-      caller_source: local
       run_sanitizers: ${{ inputs.run_sanitizers || github.event.schedule == '0 3 * * 0' }}
 
   trigger-L2:
     uses: ./.github/workflows/L2-tests.yml
     with:
-      caller_source: local
       run_sanitizers: ${{ inputs.run_sanitizers || github.event.schedule == '0 3 * * 0' }}
