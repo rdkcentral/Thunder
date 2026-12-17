@@ -326,12 +326,6 @@ POP_WARNING()
     ExitHandler* ExitHandler::_instance = nullptr;
     Core::CriticalSection ExitHandler::_adminLock;
     
-    #ifndef __WINDOWS__
-    static struct sigaction _originalSegmentationHandler;
-    static struct sigaction _originalAbortHandler;
-    static Core::CriticalSection _adminLock;
-    #endif
-
     static string GetDeviceId(PluginHost::Server* dispatcher)
     {
         string deviceId;
@@ -386,48 +380,6 @@ POP_WARNING()
         }
     }
 
-    static void SetupCrashHandler(void)
-    {
-        _adminLock.Lock();
-        struct sigaction sa, current_sa;
-
-        memset(&current_sa, 0, sizeof(struct sigaction));
-        sigaction(SIGSEGV, nullptr, &current_sa);
-        if (ExitDaemonHandler  != current_sa.sa_handler)
-        {
-            _originalSegmentationHandler = current_sa;
-             memset(&sa, 0, sizeof(struct sigaction));
-             sigemptyset(&sa.sa_mask);
-             sa.sa_handler = ExitDaemonHandler;
-             sa.sa_flags = 0;
-             if (_background) {
-                 syslog(LOG_NOTICE, "Registering ExitDaemonHandler = %p for SIGSEGV & Previous Handler = %p", (void*)ExitDaemonHandler, (void*)current_sa.sa_handler);
-             } else {
-                 fprintf(stdout, "Registering ExitDaemonHandler = %p for SIGSEGV & Previous Handler = %p \n", (void*)ExitDaemonHandler, (void*)current_sa.sa_handler);
-                 fflush(stdout);
-             }
-             sigaction(SIGSEGV, &sa, nullptr);
-        }
-
-        memset(&current_sa, 0, sizeof(struct sigaction));
-        sigaction(SIGABRT, nullptr, &current_sa);
-        if (ExitDaemonHandler  != current_sa.sa_handler)
-        {
-            _originalAbortHandler = current_sa;
-             memset(&sa, 0, sizeof(struct sigaction));
-             sigemptyset(&sa.sa_mask);
-             sa.sa_handler = ExitDaemonHandler;
-             sa.sa_flags = 0;
-             if (_background) {
-                 syslog(LOG_NOTICE, "Registering ExitDaemonHandler = %p for SIGABRT & Previous Handler = %p", (void*)ExitDaemonHandler, (void*)current_sa.sa_handler);
-             } else {
-                 fprintf(stdout, "Registering ExitDaemonHandler = %p for SIGABRT & Previous Handler = %p \n", (void*)ExitDaemonHandler, (void*)current_sa.sa_handler);
-                 fflush(stdout);
-             }
-             sigaction(SIGABRT, &sa, nullptr);
-        }
-        _adminLock.Unlock();
-    }
 #endif
 
     void LoadPlugins(const string& name, PluginHost::Config& config, bool thunderextensions)
@@ -530,8 +482,6 @@ POP_WARNING()
 #endif
 
         ConsoleOptions options(argc, argv);
-        WPEFramework::Core::Library::RegisterLibraryLoadCallback(SetupCrashHandler);
-
         if (options.RequestUsage()) {
 #ifndef __WINDOWS__
             syslog(LOG_ERR, EXPAND_AND_QUOTE(APPLICATION_NAME) " Daemon failed to start. Incorrect Options.");
@@ -557,8 +507,6 @@ POP_WARNING()
             sigaction(SIGTERM, &sa, nullptr);
             sigaction(SIGQUIT, &sa, nullptr);
             sigaction(SIGUSR1, &sa, nullptr);
-            sigaction(SIGSEGV, &sa, &_originalSegmentationHandler);
-            sigaction(SIGABRT, &sa, &_originalAbortHandler);
         }
 
         if (atexit(ForcedExit) != 0) {
