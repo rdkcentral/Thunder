@@ -394,11 +394,15 @@ namespace Core {
 
     uint16_t AdapterIterator::Count() const
     {
-        // MAke sure it gets calculated if it was not yet calulated...
-        // Lazy creation.
-        LoadAdapterInfo(0);
+        uint16_t result = 0;
 
-        return (AdapterCount);
+        if (_detached == false) {
+            // Make sure it gets calculated if it was not yet calulated...
+            // Lazy creation.
+            LoadAdapterInfo(0);
+            result = AdapterCount;
+        }
+        return (result);
     }
     string AdapterIterator::Name() const
     {
@@ -616,9 +620,13 @@ namespace Core {
 
     uint16_t AdapterIterator::Count() const
     {
-        AdapterAddresses addresses;
-        uint8_t adapterCount = LoadAdapterInfo(_index, addresses);
-        return adapterCount;
+        uint16_t result = 0;
+
+        if (_detached == false) {
+            AdapterAddresses addresses;
+            result = LoadAdapterInfo(_index, addresses);
+        }
+        return (result);
     }
 
     string AdapterIterator::Name() const

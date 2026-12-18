@@ -384,10 +384,12 @@ namespace Core {
     public:
         inline AdapterIterator()
             : _index(static_cast<uint16_t>(~0))
+            , _detached(false)
         {
         }
         inline AdapterIterator(const uint16_t index)
             : _index(static_cast<uint16_t>(~0))
+            , _detached(false)
         {
             while ((Next() == true) && (Index() != index)) /* intentionally left blank */
                 ;
@@ -398,6 +400,7 @@ namespace Core {
         }
         inline AdapterIterator(const string& name)
             : _index(static_cast<uint16_t>(~0))
+            , _detached(false)
         {
             while ((Next() == true) && (Name() != name)) /* intentionally left blank */
                 ;
@@ -409,10 +412,14 @@ namespace Core {
         AdapterIterator(const AdapterIterator&) = delete;
         AdapterIterator& operator=(const AdapterIterator&) = delete;
 
+        // The adapter list is owned by the system, so a moved-from iterator is
+        // detached explicitly to keep it empty.
         inline AdapterIterator(AdapterIterator&& move) noexcept
             : _index(static_cast<uint16_t>(~0))
+            , _detached(move._detached)
         {
             move._index = (static_cast<uint16_t>(~0));
+            move._detached = true;
         }
         inline ~AdapterIterator() = default;
 
@@ -420,8 +427,10 @@ namespace Core {
         {
             if (this != &move) {
                 _index = (static_cast<uint16_t>(~0));
+                _detached = move._detached;
 
                 move._index = (static_cast<uint16_t>(~0));
+                move._detached = true;
             }
             return (*this);
         }
@@ -441,10 +450,12 @@ namespace Core {
         }
         inline bool Next()
         {
-            if (_index == static_cast<uint16_t>(~0)) {
-                _index = 0;
-            } else if (_index < Count()) {
-                _index++;
+            if (_detached == false) {
+                if (_index == static_cast<uint16_t>(~0)) {
+                    _index = 0;
+                } else if (_index < Count()) {
+                    _index++;
+                }
             }
 
             return (IsValid());
@@ -478,6 +489,7 @@ namespace Core {
 
     private:
         uint16_t _index;
+        bool _detached;
     };
 
 #else

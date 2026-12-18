@@ -110,6 +110,46 @@ namespace Core {
         ::Thunder::Core::Singleton::Dispose();
     }
 
+    TEST(test_adapteriterator, moved_from_is_empty)
+    {
+        ::Thunder::Core::AdapterIterator source;
+        const uint16_t count = source.Count();
+
+        if (count == 0) {
+            GTEST_SKIP() << "No network adapters available on this machine";
+        }
+
+        ASSERT_TRUE(source.Next());
+
+        ::Thunder::Core::AdapterIterator constructed(std::move(source));
+        EXPECT_EQ(source.Count(), 0u);
+        EXPECT_FALSE(source.IsValid());
+        EXPECT_FALSE(source.Next());
+        source.Reset();
+        EXPECT_FALSE(source.Next());
+
+        EXPECT_EQ(constructed.Count(), count);
+        EXPECT_FALSE(constructed.IsValid());
+        EXPECT_TRUE(constructed.Next());
+
+        ::Thunder::Core::AdapterIterator assigned;
+        assigned = std::move(constructed);
+        EXPECT_EQ(constructed.Count(), 0u);
+        EXPECT_FALSE(constructed.IsValid());
+        EXPECT_FALSE(constructed.Next());
+
+        EXPECT_EQ(assigned.Count(), count);
+        EXPECT_FALSE(assigned.IsValid());
+        EXPECT_TRUE(assigned.Next());
+
+        // Moving a detached iterator keeps the destination detached.
+        assigned = std::move(source);
+        EXPECT_EQ(assigned.Count(), 0u);
+        EXPECT_FALSE(assigned.Next());
+
+        ::Thunder::Core::Singleton::Dispose();
+    }
+
 #if defined(__LINUX__)
     TEST(test_ipv4addressiterator, iterates_known_addresses)
     {
