@@ -67,38 +67,33 @@ namespace Core {
                 index++;
             }
         }
-        IteratorType(IteratorType<CONTAINER, ELEMENT, ITERATOR>&& move)
+        IteratorType(const IteratorType&) = delete;
+        IteratorType& operator=(const IteratorType&) = delete;
+
+        IteratorType(IteratorType&& move) noexcept
             : m_Container(move.m_Container)
-            , m_Iterator(std::move(move.m_Iterator))
-            , m_Index(move.m_Index)
+            , m_Iterator()
+            , m_Index(0)
         {
+            if (m_Container != nullptr) {
+                m_Iterator = m_Container->begin();
+            }
+
             move.m_Container = nullptr;
+            move.m_Iterator = ITERATOR();
             move.m_Index = 0;
         }
-        IteratorType(const IteratorType<CONTAINER, ELEMENT, ITERATOR>& copy)
-            : m_Container(copy.m_Container)
-            , m_Iterator(copy.m_Iterator)
-            , m_Index(copy.m_Index)
-        {
-        }
-        ~IteratorType() = default;
+        ~IteratorType() override = default;
 
-        IteratorType<CONTAINER, ELEMENT, ITERATOR>& operator=(const IteratorType<CONTAINER, ELEMENT, ITERATOR>& RHS)
-        {
-            m_Container = RHS.m_Container;
-            m_Iterator = RHS.m_Iterator;
-            m_Index = RHS.m_Index;
-
-            return (*this);
-        }
-        IteratorType<CONTAINER, ELEMENT, ITERATOR>& operator=(IteratorType<CONTAINER, ELEMENT, ITERATOR>&& move)
+        IteratorType& operator=(IteratorType&& move) noexcept
         {
             if (this != &move) {
                 m_Container = move.m_Container;
-                m_Iterator = std::move(move.m_Iterator);
-                m_Index = move.m_Index;
+                m_Iterator = (m_Container != nullptr ? ITERATOR(m_Container->begin()) : ITERATOR());
+                m_Index = 0;
 
                 move.m_Container = nullptr;
+                move.m_Iterator = ITERATOR();
                 move.m_Index = 0;
             }
             return (*this);
@@ -268,40 +263,33 @@ namespace Core {
                 index++;
             }
         }
-        IteratorMapType(const IteratorMapType<CONTAINER, KEY, ELEMENT, ITERATOR>& copy)
-            : m_Container(copy.m_Container)
-            , m_Iterator(copy.m_Iterator)
-            , m_Index(copy.m_Index)
-        {
-        }
-        IteratorMapType(IteratorMapType<CONTAINER, KEY, ELEMENT, ITERATOR>&& move)
+        IteratorMapType(const IteratorMapType&) = delete;
+        IteratorMapType& operator=(const IteratorMapType&) = delete;
+
+        IteratorMapType(IteratorMapType&& move) noexcept
             : m_Container(move.m_Container)
-            , m_Iterator(std::move(move.m_Iterator))
-            , m_Index(move.m_Index)
+            , m_Iterator()
+            , m_Index(0)
         {
+            if (m_Container != nullptr) {
+                m_Iterator = m_Container->begin();
+            }
+
             move.m_Container = nullptr;
+            move.m_Iterator = ITERATOR();
             move.m_Index = 0;
         }
-        ~IteratorMapType()
-        {
-        }
+        ~IteratorMapType() override = default;
 
-        IteratorMapType<CONTAINER, KEY, ELEMENT, ITERATOR>& operator=(const IteratorMapType<CONTAINER, KEY, ELEMENT, ITERATOR>& RHS)
-        {
-            m_Container = RHS.m_Container;
-            m_Iterator = RHS.m_Iterator;
-            m_Index = RHS.m_Index;
-
-            return (*this);
-        }
-        IteratorMapType<CONTAINER, KEY, ELEMENT, ITERATOR>& operator=(IteratorMapType<CONTAINER, KEY, ELEMENT, ITERATOR>&& move)
+        IteratorMapType& operator=(IteratorMapType&& move) noexcept
         {
             if (this != &move) {
                 m_Container = move.m_Container;
-                m_Iterator = std::move(move.m_Iterator);
-                m_Index = move.m_Index;
+                m_Iterator = (m_Container != nullptr ? ITERATOR(m_Container->begin()) : ITERATOR());
+                m_Index = 0;
 
                 move.m_Container = nullptr;
+                move.m_Iterator = ITERATOR();
                 move.m_Index = 0;
             }
             return (*this);
@@ -461,50 +449,29 @@ namespace Core {
         {
             container.ReadLock();
         }
-        LockableIteratorType(const LockableIteratorType<CONTAINER, ELEMENT, ITERATOR>& copy)
-            : IteratorType<CONTAINER, ELEMENT, ITERATOR>(copy)
-        {
-            if (IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container() != nullptr) {
-                IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container()->ReadLock();
-            }
-        }
-        LockableIteratorType(LockableIteratorType<CONTAINER, ELEMENT, ITERATOR>&& move)
-            : IteratorType<CONTAINER, ELEMENT, ITERATOR>(move)
+        LockableIteratorType(const LockableIteratorType&) = delete;
+        LockableIteratorType& operator=(const LockableIteratorType&) = delete;
+
+        // The read lock held on the container is transferred to the new iterator.
+        LockableIteratorType(LockableIteratorType&& move) noexcept
+            : IteratorType<CONTAINER, ELEMENT, ITERATOR>(std::move(move))
         {
         }
-        ~LockableIteratorType()
+        ~LockableIteratorType() override
         {
             if (IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container() != nullptr) {
                 IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container()->ReadUnlock();
             }
         }
 
-        LockableIteratorType<CONTAINER, ELEMENT, ITERATOR>& operator=(const LockableIteratorType<CONTAINER, ELEMENT, ITERATOR>& RHS)
-        {
-            if (IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container() != RHS.Container()) {
-                if (IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container() != nullptr) {
-                    IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container()->ReadUnlock();
-                }
-
-                IteratorType<CONTAINER, ELEMENT, ITERATOR>::operator=(RHS);
-
-                if (IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container() != nullptr) {
-                    IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container()->ReadLock();
-                }
-            } else {
-                IteratorType<CONTAINER, ELEMENT, ITERATOR>::operator=(RHS);
-            }
-
-            return (*this);
-        }
-	LockableIteratorType<CONTAINER, ELEMENT, ITERATOR>& operator=(LockableIteratorType<CONTAINER, ELEMENT, ITERATOR>&& move)
+        LockableIteratorType& operator=(LockableIteratorType&& move) noexcept
         {
             if (this != &move) {
                 if (IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container() != nullptr) {
                     IteratorType<CONTAINER, ELEMENT, ITERATOR>::Container()->ReadUnlock();
                 }
 
-                IteratorType<CONTAINER, ELEMENT, ITERATOR>::operator=(move);
+                IteratorType<CONTAINER, ELEMENT, ITERATOR>::operator=(std::move(move));
             }
 
             return (*this);

@@ -25,6 +25,9 @@
 
 #include <core/core.h>
 
+#include <memory>
+#include <utility>
+
 namespace Thunder {
 namespace Tests {
 namespace Core {
@@ -92,8 +95,44 @@ namespace Core {
     typedef IteratorClass<std::list<DataClass*>, DataClass*> DataIterator;
     typedef IteratorMapClass<std::map<uint8_t, DataClass*>, DataClass*, uint8_t> DataMapIterator;
 
+    class LockCountingContainer {
+    public:
+        using iterator = std::list<uint8_t>::iterator;
+
+        LockCountingContainer()
+            : _data{1, 2, 3}
+            , _lockCount(0)
+            , _unlockCount(0)
+        {
+        }
+
+        iterator begin() { return _data.begin(); }
+        iterator end() { return _data.end(); }
+        size_t size() const { return _data.size(); }
+
+        void ReadLock()
+        {
+            ++_lockCount;
+        }
+        void ReadUnlock()
+        {
+            EXPECT_LT(_unlockCount, _lockCount);
+            ++_unlockCount;
+        }
+
+        uint32_t LockCount() const { return _lockCount; }
+        uint32_t UnlockCount() const { return _unlockCount; }
+
+    private:
+        std::list<uint8_t> _data;
+        uint32_t _lockCount;
+        uint32_t _unlockCount;
+    };
+
+    using LockCountingIterator = ::Thunder::Core::LockableIteratorType<LockCountingContainer, uint8_t>;
+
     template <typename T>
-    void Validate(T iterator, uint8_t index)
+    void Validate(T& iterator, uint8_t index)
     {
         EXPECT_EQ(index, iterator.Index());
         if ((index > 0) && (index < 4)) {
@@ -104,7 +143,7 @@ namespace Core {
     }
 
     template <typename T>
-    void ValidateMap(T iterator, uint8_t index)
+    void ValidateMap(T& iterator, uint8_t index)
     {
         EXPECT_EQ(index, iterator.Index());
         if ((index > 0) && (index < 4)) {
@@ -155,6 +194,113 @@ namespace Core {
 
         for (uint8_t i = 1; iterator.Next(); i++)
             ValidateMap<DataMapIterator>(iterator, i);
+    }
+
+    TEST(Core_IIterator, LockableIteratorMoveConstruct)
+    {
+        LockCountingContainer container;
+        {
+            std::unique_ptr<LockCountingIterator> source(new LockCountingIterator(container));
+            ASSERT_TRUE(source->Next());
+            ASSERT_TRUE(source->Next());
+
+            LockCountingIterator destination(std::move(*source));
+            EXPECT_FALSE(source->IsValid());
+            EXPECT_EQ(source->Count(), 0u);
+            EXPECT_FALSE(destination.IsValid());
+            EXPECT_EQ(destination.Index(), 0u);
+            EXPECT_EQ(container.LockCount(), 1u);
+            EXPECT_EQ(container.UnlockCount(), 0u);
+
+            source.reset();
+            EXPECT_EQ(container.UnlockCount(), 0u);
+            ASSERT_TRUE(destination.Next());
+            EXPECT_EQ(destination.Current(), 1u);
+        }
+        EXPECT_EQ(container.LockCount(), 1u);
+        EXPECT_EQ(container.UnlockCount(), 1u);
+    }
+
+    TEST(Core_IIterator, LockableIteratorMoveAssignReleasesPreviousLock)
+    {
+        LockCountingContainer previous;
+        LockCountingContainer transferred;
+        {
+            LockCountingIterator destination(previous);
+            std::unique_ptr<LockCountingIterator> source(new LockCountingIterator(transferred));
+            ASSERT_TRUE(destination.Next());
+            ASSERT_TRUE(source->Next());
+            ASSERT_TRUE(source->Next());
+
+            destination = std::move(*source);
+            EXPECT_EQ(previous.LockCount(), 1u);
+            EXPECT_EQ(previous.UnlockCount(), 1u);
+            EXPECT_EQ(transferred.LockCount(), 1u);
+            EXPECT_EQ(transferred.UnlockCount(), 0u);
+            EXPECT_FALSE(source->IsValid());
+            EXPECT_EQ(source->Count(), 0u);
+            EXPECT_FALSE(destination.IsValid());
+            EXPECT_EQ(destination.Index(), 0u);
+
+            source.reset();
+            EXPECT_EQ(transferred.UnlockCount(), 0u);
+            ASSERT_TRUE(destination.Next());
+            EXPECT_EQ(destination.Current(), 1u);
+        }
+        EXPECT_EQ(previous.LockCount(), 1u);
+        EXPECT_EQ(previous.UnlockCount(), 1u);
+        EXPECT_EQ(transferred.LockCount(), 1u);
+        EXPECT_EQ(transferred.UnlockCount(), 1u);
+    }
+
+    TEST(Core_IIterator, LockableIteratorMoveAssignSameContainer)
+    {
+        LockCountingContainer container;
+        {
+            LockCountingIterator destination(container);
+            std::unique_ptr<LockCountingIterator> source(new LockCountingIterator(container));
+            ASSERT_TRUE(source->Next());
+            ASSERT_TRUE(source->Next());
+            EXPECT_EQ(container.LockCount(), 2u);
+            EXPECT_EQ(container.UnlockCount(), 0u);
+
+            destination = std::move(*source);
+            EXPECT_EQ(container.LockCount(), 2u);
+            EXPECT_EQ(container.UnlockCount(), 1u);
+            EXPECT_FALSE(source->IsValid());
+            EXPECT_EQ(source->Count(), 0u);
+            EXPECT_FALSE(destination.IsValid());
+            EXPECT_EQ(destination.Index(), 0u);
+
+            source.reset();
+            EXPECT_EQ(container.UnlockCount(), 1u);
+            ASSERT_TRUE(destination.Next());
+            EXPECT_EQ(destination.Current(), 1u);
+        }
+        EXPECT_EQ(container.LockCount(), 2u);
+        EXPECT_EQ(container.UnlockCount(), 2u);
+    }
+
+    TEST(Core_IIterator, LockableIteratorSelfMoveAssign)
+    {
+        LockCountingContainer container;
+        {
+            LockCountingIterator iterator(container);
+            ASSERT_TRUE(iterator.Next());
+            ASSERT_TRUE(iterator.Next());
+            LockCountingIterator& alias = iterator;
+
+            iterator = std::move(alias);
+            EXPECT_EQ(container.LockCount(), 1u);
+            EXPECT_EQ(container.UnlockCount(), 0u);
+            EXPECT_TRUE(iterator.IsValid());
+            EXPECT_EQ(iterator.Index(), 2u);
+            EXPECT_EQ(iterator.Current(), 2u);
+            ASSERT_TRUE(iterator.Next());
+            EXPECT_EQ(iterator.Current(), 3u);
+        }
+        EXPECT_EQ(container.LockCount(), 1u);
+        EXPECT_EQ(container.UnlockCount(), 1u);
     }
 
 } // Core

@@ -888,42 +888,34 @@ POP_WARNING()
                     , _position(~0)
                 {
                 }
-                EventIterator(const EventIterator& copy)
-                    : _container(copy._container)
-                    , _index(copy._index)
-                    , _position(copy._position)
-                {
-                }
+                EventIterator(const EventIterator&) = delete;
+                EventIterator& operator=(const EventIterator&) = delete;
+
                 EventIterator(EventIterator&& move) noexcept
                     : _container(move._container)
-                    , _index(std::move(move._index))
-                    , _position(move._position)
+                    , _index()
+                    , _position(~0)
                 {
                     move._container = nullptr;
+                    move._index = HandlerMap::const_iterator();
                     move._position = ~0;
                 }
                 ~EventIterator() = default;
 
-                EventIterator& operator=(const EventIterator& rhs)
-                {
-                    _container = rhs._container;
-                    _index = rhs._index;
-                    _position = rhs._position;
-
-                    return (*this);
-                }
                 EventIterator& operator=(EventIterator&& move) noexcept
                 {
                     if (this != &move) {
                         _container = move._container;
-                        _index = std::move(move._index);
-                        _position = move._position;
+                        _index = HandlerMap::const_iterator();
+                        _position = ~0;
 
                         move._container = nullptr;
+                        move._index = HandlerMap::const_iterator();
                         move._position = ~0;
                     }
                     return (*this);
                 }
+
             public:
                 bool IsValid() const
                 {

@@ -606,57 +606,41 @@ namespace Core {
             , _suppressEmpty(suppressEmpty)
         {
         }
-        TextSegmentIterator(const TextSegmentIterator& copy, const bool fixatFromCurrentPosition = false)
-            : _delimiter(copy._delimiter)
-            , _delimiters(copy._delimiters)
-            , _index(fixatFromCurrentPosition ? (copy._index < copy._source.Length() ? 0 : 1) : copy._index)
-            , _current(copy._current)
-            , _source(fixatFromCurrentPosition ? (copy._index < copy._source.Length() ? TextFragment(copy._source, copy._index, copy._source.Length() - copy._index) : TextFragment()) : copy._source)
-            , _suppressEmpty(copy._suppressEmpty)
-        {
-        }
-        TextSegmentIterator(TextSegmentIterator&& move, const bool fixatFromCurrentPosition = false) noexcept
+        TextSegmentIterator(const TextSegmentIterator&) = delete;
+        TextSegmentIterator& operator=(const TextSegmentIterator&) = delete;
+
+        TextSegmentIterator(TextSegmentIterator&& move) noexcept
             : _delimiter(move._delimiter)
             , _delimiters(std::move(move._delimiters))
-            , _index(fixatFromCurrentPosition ? (move._index < move._source.Length() ? 0 : 1) : move._index)
-            , _current(std::move(move._current))
+            , _index(~0)
+            , _current()
+            , _source(std::move(move._source))
             , _suppressEmpty(move._suppressEmpty)
         {
-            uint32_t moveLength = move._source.Length();
-            _source = fixatFromCurrentPosition ? (move._index < moveLength ? TextFragment(std::move(move._source), move._index, moveLength - move._index) : TextFragment()) : std::move(move._source);
-
             move._delimiter = 0;
+            move._delimiters.clear();
             move._index = ~0;
+            move._current = TextFragment();
+            move._source = TextFragment();
             move._suppressEmpty = false;
         }
-        ~TextSegmentIterator()
-        {
-        }
-
-        TextSegmentIterator& operator=(const TextSegmentIterator& RHS)
-        {
-            _delimiter = RHS._delimiter;
-            _delimiters = RHS._delimiters;
-            _index = RHS._index;
-            _current = RHS._current;
-            _source = RHS._source;
-            _suppressEmpty = RHS._suppressEmpty;
-
-            return (*this);
-        }
+        ~TextSegmentIterator() = default;
 
         TextSegmentIterator& operator=(TextSegmentIterator&& move) noexcept
         {
             if (this != &move) {
                 _delimiter = move._delimiter;
                 _delimiters = std::move(move._delimiters);
-                _index = move._index;
-                _current = std::move(move._current);
+                _index = ~0;
+                _current = TextFragment();
                 _source = std::move(move._source);
                 _suppressEmpty = move._suppressEmpty;
 
                 move._delimiter = 0;
+                move._delimiters.clear();
                 move._index = ~0;
+                move._current = TextFragment();
+                move._source = TextFragment();
                 move._suppressEmpty = false;
             }
             return (*this);

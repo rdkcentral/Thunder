@@ -20,6 +20,8 @@
 #include "Service.h"
 #include "Channel.h"
 
+#include <utility>
+
 namespace Thunder {
 
 namespace PluginHost {
@@ -161,7 +163,7 @@ namespace Plugin {
     {
         Core::AdapterIterator adapters;
 
-        Core::IPV4AddressIterator result;
+        Core::NodeId result;
 
         if (ifname.empty() == false) {
             // Seems we neeed to bind to an interface
@@ -177,8 +179,8 @@ namespace Plugin {
                 while ((found == false) && (index.Next() == true)) {
                     Core::NodeId current(index.Address());
                     if (current.IsMulticast() == false) {
-                        result = index;
                         found = (current.IsLocalInterface() == false);
+                        result = std::move(current);
                     }
                 }
             }
@@ -192,13 +194,13 @@ namespace Plugin {
                 while ((found == false) && (index.Next() == true)) {
                     Core::NodeId current(index.Address());
                     if ((current.IsMulticast() == false) && (current.IsLocalInterface() == false)) {
-                        result = index;
+                        result = std::move(current);
                         found = true;
                     }
                 }
             }
         }
-        return (result.IsValid() ? result.Address() : Core::NodeId());
+        return (result);
     }
 }
 }

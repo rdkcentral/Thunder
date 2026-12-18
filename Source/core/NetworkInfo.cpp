@@ -394,11 +394,15 @@ namespace Core {
 
     uint16_t AdapterIterator::Count() const
     {
-        // MAke sure it gets calculated if it was not yet calulated...
-        // Lazy creation.
-        LoadAdapterInfo(0);
+        uint16_t result = 0;
 
-        return (AdapterCount);
+        if (_detached == false) {
+            // Make sure it gets calculated if it was not yet calulated...
+            // Lazy creation.
+            LoadAdapterInfo(0);
+            result = AdapterCount;
+        }
+        return (result);
     }
     string AdapterIterator::Name() const
     {
@@ -616,9 +620,13 @@ namespace Core {
 
     uint16_t AdapterIterator::Count() const
     {
-        AdapterAddresses addresses;
-        uint8_t adapterCount = LoadAdapterInfo(_index, addresses);
-        return adapterCount;
+        uint16_t result = 0;
+
+        if (_detached == false) {
+            AdapterAddresses addresses;
+            result = LoadAdapterInfo(_index, addresses);
+        }
+        return (result);
     }
 
     string AdapterIterator::Name() const
@@ -1825,44 +1833,26 @@ namespace Core {
         while ( (Next() == true) && (Name() != name) ) { /* Intentionally left empty */ }
     }
 
-    AdapterIterator::AdapterIterator(const AdapterIterator& copy)
-        : AdapterIterator() {
-        if (copy.IsValid() == true) {
-            const string name (copy.Name());
-            while ( (Next() == true) && (Name() != name) ) { /* Intentionally left empty */ }
-        }
-    }
-    AdapterIterator::AdapterIterator(AdapterIterator&& move)
-        : AdapterIterator() {
-        _reset = move._reset;
-        _list = std::move(move._list);
-        _index = std::move(move._index);
-
-         move._reset = 0;
-    }
-
-    AdapterIterator& AdapterIterator::operator=(const AdapterIterator& RHS)
+    AdapterIterator::AdapterIterator(AdapterIterator&& move) noexcept
+        : _reset(true)
+        , _list(std::move(move._list))
+        , _index(_list.begin())
     {
-        _reset = true;
-        _list = RHS._list;
-        _index = _list.begin();
-
-        if (RHS.IsValid()) {
-            string name (RHS.Name());
-            while ( (Next() == true) && (Name() != name) ) { /* Intentionally left empty */ }
-        }
-
-        return (*this);
+        move._reset = true;
+        move._list.clear();
+        move._index = move._list.begin();
     }
 
-    AdapterIterator& AdapterIterator::operator=(AdapterIterator&& move)
+    AdapterIterator& AdapterIterator::operator=(AdapterIterator&& move) noexcept
     {
         if (this != &move) {
-            _reset = move._reset;
+            _reset = true;
             _list = std::move(move._list);
-            _index = std::move(move._index);
+            _index = _list.begin();
 
-            move._reset = 0;
+            move._reset = true;
+            move._list.clear();
+            move._index = move._list.begin();
         }
 
         return (*this);

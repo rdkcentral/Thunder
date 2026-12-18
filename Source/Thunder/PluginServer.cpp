@@ -1250,7 +1250,7 @@ namespace PluginHost {
         Close(Core::infinite);
     }
 
-    void Server::InsertLoadPluginConfig(Core::JSON::ArrayType<Plugin::Config>::Iterator index, Plugin::Config& metaDataConfig, const bool thunderextension, const bool background)
+    void Server::InsertLoadPluginConfig(Core::JSON::ArrayType<Plugin::Config>::Iterator& index, Plugin::Config& metaDataConfig, const bool thunderextension, const bool background)
     {
         while (index.Next() == true) {
             Plugin::Config& entry(index.Current());

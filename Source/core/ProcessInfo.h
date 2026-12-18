@@ -113,39 +113,29 @@ namespace Core {
             // Get the Children of the given PID.
             Iterator(const pid_t parentPID);
 
-            Iterator(const Iterator& copy)
-                : _pids(copy._pids)
-                , _current(copy._current)
-                , _index(copy._index)
-            {
-            }
+            Iterator(const Iterator&) = delete;
+            Iterator& operator=(const Iterator&) = delete;
+
             Iterator(Iterator&& move) noexcept
                 : _pids(std::move(move._pids))
-                , _current(std::move(move._current))
-                , _index(move._index)
+                , _current(_pids.begin())
+                , _index(0)
             {
+                move._pids.clear();
+                move._current = move._pids.begin();
                 move._index = 0;
             }
-            ~Iterator()
-            {
-            }
-
-            Iterator& operator=(const Iterator& RHS)
-            {
-                _pids = RHS._pids;
-                _current = RHS._current;
-                _index = RHS._index;
-
-                return (*this);
-            }
+            ~Iterator() = default;
 
             Iterator& operator=(Iterator&& move) noexcept
             {
                 if (this != &move) {
                     _pids = std::move(move._pids);
-                    _current = std::move(move._current);
-                    _index = move._index;
+                    _current = _pids.begin();
+                    _index = 0;
 
+                    move._pids.clear();
+                    move._current = move._pids.begin();
                     move._index = 0;
                 }
                 return (*this);

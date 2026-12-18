@@ -316,38 +316,29 @@ POP_WARNING()
                 , _position(~0)
             {
             }
-            Iterator(const Iterator& copy)
-                : _consumers(copy._consumers)
-                , _index(copy._index)
-                , _position(copy._position)
-            {
-            }
+            Iterator(const Iterator&) = delete;
+            Iterator& operator=(const Iterator&) = delete;
+
             Iterator(Iterator&& move) noexcept
                 : _consumers(std::move(move._consumers))
-                , _index(std::move(move._index))
-                , _position(move._position)
+                , _index()
+                , _position(~0)
             {
+                move._consumers.clear();
+                move._index = std::list<string>::const_iterator();
                 move._position = ~0;
             }
-            ~Iterator()
-            {
-            }
-
-            Iterator& operator=(const Iterator& rhs)
-            {
-                _consumers = rhs._consumers;
-                _position = ~0;
-
-                return (*this);
-            }
+            ~Iterator() = default;
 
             Iterator& operator=(Iterator&& move) noexcept
             {
                 if (this != &move) {
                     _consumers = std::move(move._consumers);
-                    _index = std::move(move._index);
-                    _position = move._position;
+                    _index = std::list<string>::const_iterator();
+                    _position = ~0;
 
+                    move._consumers.clear();
+                    move._index = std::list<string>::const_iterator();
                     move._position = ~0;
                 }
 

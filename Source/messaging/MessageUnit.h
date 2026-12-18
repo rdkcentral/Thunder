@@ -215,14 +215,23 @@ namespace Thunder {
                     , _container(std::move(move._container))
                     , _index(_container.begin())
                 {
+                    move._position = 0;
+                    move._container.clear();
+                    move._index = move._container.begin();
                 }
                 ~Iterator() = default;
 
-                Iterator& operator=(Iterator&& rhs) noexcept
+                Iterator& operator=(Iterator&& move) noexcept
                 {
-                    _position = 0;
-                    _container = std::move(rhs._container);
-                    _index = _container.begin();
+                    if (this != &move) {
+                        _position = 0;
+                        _container = std::move(move._container);
+                        _index = _container.begin();
+
+                        move._position = 0;
+                        move._container.clear();
+                        move._index = move._container.begin();
+                    }
 
                     return (*this);
                 }

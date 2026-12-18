@@ -32,11 +32,13 @@ namespace Core {
     TEST(test_ipv4addressiterator, simple_ipv4addressiterator)
     {
         ::Thunder::Core::AdapterIterator adapters;
-        ::Thunder::Core::IPV4AddressIterator result;
+        ::Thunder::Core::IPV4AddressIterator empty;
+        ::Thunder::Core::IPNode resultAddress;
+        string resultAdapter;
         bool addressFound = false;
 
-        EXPECT_FALSE(result.IsValid());
-        EXPECT_EQ(result.Count(), 0);
+        EXPECT_FALSE(empty.IsValid());
+        EXPECT_EQ(empty.Count(), 0);
 
         // Adapter configuration requires an isolated, privileged integration
         // test and must not modify interfaces owned by the test host.
@@ -53,8 +55,9 @@ namespace Core {
                 EXPECT_EQ(current.Type(), ::Thunder::Core::NodeId::TYPE_IPV4);
                 EXPECT_FALSE(current.HostAddress().empty());
 
-                if (addressFound == false) {
-                    result = index;
+                if ((addressFound == false) && (visited == 0)) {
+                    resultAddress = current;
+                    resultAdapter = adapters.Name();
                     addressFound = true;
                 }
                 visited++;
@@ -69,22 +72,80 @@ namespace Core {
             GTEST_SKIP() << "No IPv4 address available on this machine";
         }
 
+        ::Thunder::Core::AdapterIterator adapter(resultAdapter);
+        ASSERT_TRUE(adapter.IsValid());
+
+        ::Thunder::Core::IPV4AddressIterator source(adapter.IPV4Addresses());
+        const uint16_t count = source.Count();
+        ASSERT_TRUE(source.Next());
+
+        // A moved-to iterator starts before the first address, the moved-from one is empty.
         ::Thunder::Core::IPV4AddressIterator ipv4addressiterator1;
-        ipv4addressiterator1 = result;
-        ::Thunder::Core::IPV4AddressIterator ipv4addressiterator2(result);
-
-        EXPECT_TRUE(ipv4addressiterator1.IsValid());
-        if (ipv4addressiterator1.IsValid() == true) {
-            EXPECT_EQ(ipv4addressiterator1.Address(), result.Address());
-        }
-        EXPECT_EQ(ipv4addressiterator2.Count(), result.Count());
-
-        ipv4addressiterator1.Reset();
+        ipv4addressiterator1 = std::move(source);
+        EXPECT_FALSE(source.IsValid());
+        EXPECT_EQ(source.Count(), 0);
         EXPECT_FALSE(ipv4addressiterator1.IsValid());
+        EXPECT_EQ(ipv4addressiterator1.Count(), count);
         EXPECT_TRUE(ipv4addressiterator1.Next());
-        if (ipv4addressiterator1.IsValid() == true) {
-            EXPECT_EQ(ipv4addressiterator1.Address(), result.Address());
+        EXPECT_EQ(ipv4addressiterator1.Address(), resultAddress);
+
+        ::Thunder::Core::IPV4AddressIterator ipv4addressiterator2(std::move(ipv4addressiterator1));
+        EXPECT_FALSE(ipv4addressiterator1.IsValid());
+        EXPECT_EQ(ipv4addressiterator1.Count(), 0);
+        EXPECT_FALSE(ipv4addressiterator2.IsValid());
+        EXPECT_EQ(ipv4addressiterator2.Count(), count);
+        EXPECT_TRUE(ipv4addressiterator2.Next());
+        EXPECT_EQ(ipv4addressiterator2.Address(), resultAddress);
+
+        ipv4addressiterator2.Reset();
+        EXPECT_FALSE(ipv4addressiterator2.IsValid());
+        EXPECT_TRUE(ipv4addressiterator2.Next());
+        EXPECT_EQ(ipv4addressiterator2.Address(), resultAddress);
+
+        static_assert(std::is_copy_constructible<::Thunder::Core::IPV4AddressIterator>::value == false, "IPV4AddressIterator must not be copy constructible");
+        static_assert(std::is_copy_assignable<::Thunder::Core::IPV4AddressIterator>::value == false, "IPV4AddressIterator must not be copy assignable");
+        static_assert(std::is_copy_constructible<::Thunder::Core::AdapterIterator>::value == false, "AdapterIterator must not be copy constructible");
+        static_assert(std::is_copy_assignable<::Thunder::Core::AdapterIterator>::value == false, "AdapterIterator must not be copy assignable");
+
+        ::Thunder::Core::Singleton::Dispose();
+    }
+
+    TEST(test_adapteriterator, moved_from_is_empty)
+    {
+        ::Thunder::Core::AdapterIterator source;
+        const uint16_t count = source.Count();
+
+        if (count == 0) {
+            GTEST_SKIP() << "No network adapters available on this machine";
         }
+
+        ASSERT_TRUE(source.Next());
+
+        ::Thunder::Core::AdapterIterator constructed(std::move(source));
+        EXPECT_EQ(source.Count(), 0u);
+        EXPECT_FALSE(source.IsValid());
+        EXPECT_FALSE(source.Next());
+        source.Reset();
+        EXPECT_FALSE(source.Next());
+
+        EXPECT_EQ(constructed.Count(), count);
+        EXPECT_FALSE(constructed.IsValid());
+        EXPECT_TRUE(constructed.Next());
+
+        ::Thunder::Core::AdapterIterator assigned;
+        assigned = std::move(constructed);
+        EXPECT_EQ(constructed.Count(), 0u);
+        EXPECT_FALSE(constructed.IsValid());
+        EXPECT_FALSE(constructed.Next());
+
+        EXPECT_EQ(assigned.Count(), count);
+        EXPECT_FALSE(assigned.IsValid());
+        EXPECT_TRUE(assigned.Next());
+
+        // Moving a detached iterator keeps the destination detached.
+        assigned = std::move(source);
+        EXPECT_EQ(assigned.Count(), 0u);
+        EXPECT_FALSE(assigned.Next());
 
         ::Thunder::Core::Singleton::Dispose();
     }
@@ -112,25 +173,30 @@ namespace Core {
     TEST(test_ipv6addressiterator, simple_ipv6addressiterator)
     {
         ::Thunder::Core::AdapterIterator adapters;
-        ::Thunder::Core::IPV6AddressIterator result;
-        result.Next();
         while (adapters.Next() == true) {
             ::Thunder::Core::IPV6AddressIterator index(adapters.IPV6Addresses());
-            EXPECT_EQ(index.Count(),index.Count());
+            const uint16_t count = index.Count();
             EXPECT_STREQ(adapters.Name().c_str(),adapters.Name().c_str());
             while (index.Next() == true) {
                 ::Thunder::Core::NodeId current(index.Address());
                 if ((current.IsMulticast() == false) && (current.IsLocalInterface() == false)) {
-                    result = index;
                     EXPECT_STREQ(current.HostName().c_str(),current.HostName().c_str());
                     EXPECT_STREQ(current.HostAddress().c_str(),current.HostAddress().c_str());
                 }
             }
+
+            ::Thunder::Core::IPV6AddressIterator ipv6addressiterator1;
+            ipv6addressiterator1 = std::move(index);
+            EXPECT_EQ(index.Count(), 0);
+            EXPECT_FALSE(index.IsValid());
+            EXPECT_EQ(ipv6addressiterator1.Count(), count);
+            EXPECT_FALSE(ipv6addressiterator1.IsValid());
+
+            ::Thunder::Core::IPV6AddressIterator ipv6addressiterator2(std::move(ipv6addressiterator1));
+            EXPECT_EQ(ipv6addressiterator1.Count(), 0);
+            EXPECT_EQ(ipv6addressiterator2.Count(), count);
+            EXPECT_FALSE(ipv6addressiterator2.IsValid());
         }
-        ::Thunder::Core::IPV6AddressIterator ipv6addressiterator1;
-        ipv6addressiterator1 = result;
-        ::Thunder::Core::IPV6AddressIterator ipv6addressiterator2(result);
-        ipv6addressiterator1.Reset();
 
         ::Thunder::Core::Singleton::Dispose();
     }
@@ -138,8 +204,6 @@ namespace Core {
     TEST(DISABLED_test_adapteriterator, simple_adapteriterator)
     {
         ::Thunder::Core::AdapterIterator adapter("eth0");
-        ::Thunder::Core::AdapterIterator adapter1 = adapter;
-        ::Thunder::Core::AdapterIterator adapter2(adapter);
         ::Thunder::Core::AdapterIterator adapter3("test0");
 
         EXPECT_TRUE(adapter.IsUp());

@@ -2975,36 +2975,36 @@ namespace Core {
                 {
                 }
 
-                ConstIteratorType(ConstIteratorType<ARRAYELEMENT>&& move)
-                    : _container(std::move(move._container))
-                    , _iterator(std::move(move._iterator))
-                    , _state(std::move(move._state))
-                {
-                }
+                ConstIteratorType(const ConstIteratorType<ARRAYELEMENT>&) = delete;
+                ConstIteratorType<ARRAYELEMENT>& operator=(const ConstIteratorType<ARRAYELEMENT>&) = delete;
 
-                ConstIteratorType(const ConstIteratorType<ARRAYELEMENT>& copy)
-                    : _container(copy._container)
-                    , _iterator(copy._iterator)
-                    , _state(copy._state)
+                ConstIteratorType(ConstIteratorType<ARRAYELEMENT>&& move) noexcept
+                    : _container(move._container)
+                    , _iterator()
+                    , _state(AT_BEGINNING)
                 {
+                    if (_container != nullptr) {
+                        _iterator = _container->begin();
+                    }
+
+                    move._container = nullptr;
+                    move._iterator = typename ArrayContainer::const_iterator();
+                    move._state = AT_BEGINNING;
                 }
 
                 ~ConstIteratorType() = default;
 
-                ConstIteratorType<ARRAYELEMENT>& operator=(ConstIteratorType<ARRAYELEMENT>&& move)
+                ConstIteratorType<ARRAYELEMENT>& operator=(ConstIteratorType<ARRAYELEMENT>&& move) noexcept
                 {
-                    _container = std::move(move._container);
-                    _iterator = std::move(move._iterator);
-                    _state = std::move(move._state);
+                    if (this != &move) {
+                        _container = move._container;
+                        _iterator = (_container != nullptr ? _container->begin() : typename ArrayContainer::const_iterator());
+                        _state = AT_BEGINNING;
 
-                    return (*this);
-                }
-
-                ConstIteratorType<ARRAYELEMENT>& operator=(const ConstIteratorType<ARRAYELEMENT>& RHS)
-                {
-                    _container = RHS._container;
-                    _iterator = RHS._iterator;
-                    _state = RHS._state;
+                        move._container = nullptr;
+                        move._iterator = typename ArrayContainer::const_iterator();
+                        move._state = AT_BEGINNING;
+                    }
 
                     return (*this);
                 }
@@ -3106,36 +3106,36 @@ namespace Core {
                 {
                 }
 
-                IteratorType(IteratorType<ARRAYELEMENT>&& move) noexcept
-                    : _container(std::move(move._container))
-                    , _iterator(std::move(move._iterator))
-                    , _state(std::move(move._state))
-                {
-                }
+                IteratorType(const IteratorType<ARRAYELEMENT>&) = delete;
+                IteratorType<ARRAYELEMENT>& operator=(const IteratorType<ARRAYELEMENT>&) = delete;
 
-                IteratorType(const IteratorType<ARRAYELEMENT>& copy)
-                    : _container(copy._container)
-                    , _iterator(copy._iterator)
-                    , _state(copy._state)
+                IteratorType(IteratorType<ARRAYELEMENT>&& move) noexcept
+                    : _container(move._container)
+                    , _iterator()
+                    , _state(AT_BEGINNING)
                 {
+                    if (_container != nullptr) {
+                        _iterator = _container->begin();
+                    }
+
+                    move._container = nullptr;
+                    move._iterator = typename ArrayContainer::iterator();
+                    move._state = AT_BEGINNING;
                 }
 
                 ~IteratorType() = default;
 
                 IteratorType<ARRAYELEMENT>& operator=(IteratorType<ARRAYELEMENT>&& move) noexcept
                 {
-                    _container = std::move(move._container);
-                    _iterator = std::move(move._iterator);
-                    _state = std::move(move._state);
+                    if (this != &move) {
+                        _container = move._container;
+                        _iterator = (_container != nullptr ? _container->begin() : typename ArrayContainer::iterator());
+                        _state = AT_BEGINNING;
 
-                    return (*this);
-                }
-
-                IteratorType<ARRAYELEMENT>& operator=(const IteratorType<ARRAYELEMENT>& RHS)
-                {
-                    _container = RHS._container;
-                    _iterator = RHS._iterator;
-                    _state = RHS._state;
+                        move._container = nullptr;
+                        move._iterator = typename ArrayContainer::iterator();
+                        move._state = AT_BEGINNING;
+                    }
 
                     return (*this);
                 }
@@ -3804,17 +3804,15 @@ namespace Core {
                     AT_END
                 };
 
-            private:
-                Iterator();
-                Iterator(Iterator&&);
-                Iterator(const Iterator&);
-                Iterator& operator=(Iterator&&);
-                Iterator& operator=(const Iterator&);
-
             public:
-                Iterator(Container& parent, JSONElementList& container)
-                    : _parent(parent)
-                    , _container(container)
+                Iterator() = delete;
+                Iterator(Iterator&&) = delete;
+                Iterator(const Iterator&) = delete;
+                Iterator& operator=(Iterator&&) = delete;
+                Iterator& operator=(const Iterator&) = delete;
+
+                Iterator(JSONElementList& container)
+                    : _container(container)
                     , _iterator(container.begin())
                     , _state(AT_BEGINNING)
                 {
@@ -3857,7 +3855,6 @@ namespace Core {
                 }
 
             private:
-                Container& _parent;
                 JSONElementList& _container;
                 JSONElementList::iterator _iterator;
                 State _state;
@@ -4763,46 +4760,39 @@ namespace Core {
                 {
                 }
 
-                Iterator(Iterator&& move) noexcept
-                    : _container(std::move(move._container))
-                    , _index(std::move(move._index))
-                    , _start(std::move(move._start))
-                {
-                    if (_container != nullptr) {
-                        _index = _container->begin();
-                    }
-                }
+                Iterator(const Iterator&) = delete;
+                Iterator& operator=(const Iterator&) = delete;
 
-                Iterator(const Iterator& copy)
-                    : _container(copy._container)
+                Iterator(Iterator&& move) noexcept
+                    : _container(move._container)
                     , _index()
                     , _start(true)
                 {
                     if (_container != nullptr) {
                         _index = _container->begin();
                     }
+
+                    move._container = nullptr;
+                    move._index = Elements::const_iterator();
+                    move._start = true;
                 }
 
                 ~Iterator() = default;
 
                 Iterator& operator=(Iterator&& move) noexcept
                 {
-                    _container = std::move(move._container);
-                    _index = std::move(move._index);
-                    _start = std::move(move._start);
+                    if (this != &move) {
+                        _container = move._container;
+                        _index = (_container != nullptr ? _container->begin() : Elements::const_iterator());
+                        _start = true;
+
+                        move._container = nullptr;
+                        move._index = Elements::const_iterator();
+                        move._start = true;
+                    }
 
                     return (*this);
                 }
-
-                Iterator& operator=(const Iterator& rhs)
-                {
-                    _container = rhs._container;
-                    _index = rhs._index;
-                    _start = rhs._start;
-
-                    return (*this);
-                }
-
 
             public:
                 bool IsValid() const
