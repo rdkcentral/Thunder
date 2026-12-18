@@ -18,3 +18,16 @@
  */
 
 #include "JobContext.h"
+
+#include "Thread.h"
+
+namespace WPEFramework {
+namespace Core {
+    
+    JobContext& JobContext::Instance()
+    {
+        return (Core::ThreadLocalStorageType<JobContext>::Instance().Context());
+    }
+ 
+}
+}

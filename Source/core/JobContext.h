@@ -28,6 +28,9 @@
 namespace WPEFramework {
 namespace Core {
 
+    template <typename THREADLOCALSTORAGE>
+    class ThreadLocalStorageType;
+
     class EXTERNAL JobContext {
     public:
 
@@ -36,11 +39,8 @@ namespace Core {
         JobContext& operator=(const JobContext&) = delete;
         JobContext& operator=(JobContext&&) = delete;
 
-        static JobContext& Instance()
-        {
-            static thread_local JobContext instance;
-            return (instance);
-        }
+        static JobContext& Instance();
+
 #ifdef __W3C_TRACE_CONTEXT__
 
         class W3CTraceContext
@@ -145,6 +145,9 @@ namespace Core {
 #endif
 
     private:
+
+        friend class Core::ThreadLocalStorageType<JobContext>;
+
         JobContext() = default;
         ~JobContext() = default;
 
