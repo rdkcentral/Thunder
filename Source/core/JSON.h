@@ -3811,9 +3811,8 @@ namespace Core {
                 Iterator& operator=(Iterator&&) = delete;
                 Iterator& operator=(const Iterator&) = delete;
 
-                Iterator(Container& parent, JSONElementList& container)
-                    : _parent(parent)
-                    , _container(container)
+                Iterator(JSONElementList& container)
+                    : _container(container)
                     , _iterator(container.begin())
                     , _state(AT_BEGINNING)
                 {
@@ -3856,7 +3855,6 @@ namespace Core {
                 }
 
             private:
-                Container& _parent;
                 JSONElementList& _container;
                 JSONElementList::iterator _iterator;
                 State _state;
