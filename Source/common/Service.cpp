@@ -20,6 +20,8 @@
 #include "Service.h"
 #include "Channel.h"
 
+#include <utility>
+
 namespace Thunder {
 
 namespace PluginHost {
@@ -177,8 +179,8 @@ namespace Plugin {
                 while ((found == false) && (index.Next() == true)) {
                     Core::NodeId current(index.Address());
                     if (current.IsMulticast() == false) {
-                        result = current;
                         found = (current.IsLocalInterface() == false);
+                        result = std::move(current);
                     }
                 }
             }
@@ -192,7 +194,7 @@ namespace Plugin {
                 while ((found == false) && (index.Next() == true)) {
                     Core::NodeId current(index.Address());
                     if ((current.IsMulticast() == false) && (current.IsLocalInterface() == false)) {
-                        result = current;
+                        result = std::move(current);
                         found = true;
                     }
                 }
