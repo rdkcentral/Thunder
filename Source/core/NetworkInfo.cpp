@@ -1825,44 +1825,26 @@ namespace Core {
         while ( (Next() == true) && (Name() != name) ) { /* Intentionally left empty */ }
     }
 
-    AdapterIterator::AdapterIterator(const AdapterIterator& copy)
-        : AdapterIterator() {
-        if (copy.IsValid() == true) {
-            const string name (copy.Name());
-            while ( (Next() == true) && (Name() != name) ) { /* Intentionally left empty */ }
-        }
-    }
-    AdapterIterator::AdapterIterator(AdapterIterator&& move)
-        : AdapterIterator() {
-        _reset = move._reset;
-        _list = std::move(move._list);
-        _index = std::move(move._index);
-
-         move._reset = 0;
-    }
-
-    AdapterIterator& AdapterIterator::operator=(const AdapterIterator& RHS)
+    AdapterIterator::AdapterIterator(AdapterIterator&& move) noexcept
+        : _reset(true)
+        , _list(std::move(move._list))
+        , _index(_list.begin())
     {
-        _reset = true;
-        _list = RHS._list;
-        _index = _list.begin();
-
-        if (RHS.IsValid()) {
-            string name (RHS.Name());
-            while ( (Next() == true) && (Name() != name) ) { /* Intentionally left empty */ }
-        }
-
-        return (*this);
+        move._reset = true;
+        move._list.clear();
+        move._index = move._list.begin();
     }
 
-    AdapterIterator& AdapterIterator::operator=(AdapterIterator&& move)
+    AdapterIterator& AdapterIterator::operator=(AdapterIterator&& move) noexcept
     {
         if (this != &move) {
-            _reset = move._reset;
+            _reset = true;
             _list = std::move(move._list);
-            _index = std::move(move._index);
+            _index = _list.begin();
 
-            move._reset = 0;
+            move._reset = true;
+            move._list.clear();
+            move._index = move._list.begin();
         }
 
         return (*this);

@@ -2340,40 +2340,33 @@ namespace PluginHost {
                     , _index()
                     , _position(0) {
                 }
-                Iterator(Iterator&& move)
+                Iterator(const Iterator&) = delete;
+                Iterator& operator=(const Iterator&) = delete;
+
+                // Ownership of the IShell references held in the container is transferred.
+                Iterator(Iterator&& move) noexcept
                     : _container(std::move(move._container))
                     , _index()
                     , _position(0) {
-                }
-                Iterator(const Iterator& copy)
-                    : _container(copy._container)
-                    , _index()
-                    , _position(0) {
+                    move._container.clear();
+                    move._index = Shells::iterator();
+                    move._position = 0;
                 }
                 ~Iterator() {
-                    for (const std::pair<const string, PluginHost::IShell*>& entry :  _container) {
-                        entry.second->Release();
-                    }
+                    Clear();
                 }
 
-                Iterator& operator=(Iterator&& move) {
+                Iterator& operator=(Iterator&& move) noexcept {
                     if (this != &move) {
+                        Clear();
+
                         _container = std::move(move._container);
-                        _index = std::move(move._index);
-                        _position = move._position;
-                    }
-                    return (*this);
-                }
-                Iterator& operator=(const Iterator& copy) {
-                    _container = copy._container;
-                    _position = copy._position;
-                    if (_position > 0) {
-                        _index = _container.begin();
-                        uint32_t steps = _position - 1;
-                        while ((steps != 0) && (_index != _container.end())) {
-                            _index++;
-                            steps--;
-                        }
+                        _index = Shells::iterator();
+                        _position = 0;
+
+                        move._container.clear();
+                        move._index = Shells::iterator();
+                        move._position = 0;
                     }
                     return (*this);
                 }
@@ -2414,6 +2407,14 @@ namespace PluginHost {
                 Core::ProxyType<const PluginHost::IShell> operator->() const {
                     ASSERT(IsValid());
                     return (Core::ProxyType<const PluginHost::IShell>(static_cast<Core::IReferenceCounted&>(*_index->second), *_index->second));
+                }
+
+            private:
+                void Clear() {
+                    for (const std::pair<const string, PluginHost::IShell*>& entry : _container) {
+                        entry.second->Release();
+                    }
+                    _container.clear();
                 }
 
             private:
@@ -5971,7 +5972,7 @@ namespace PluginHost {
         }
 
     private:
-        void InsertLoadPluginConfig(Core::JSON::ArrayType<Plugin::Config>::Iterator index, Plugin::Config& metaDataConfig, const bool thunderextension, const bool background);
+        void InsertLoadPluginConfig(Core::JSON::ArrayType<Plugin::Config>::Iterator& index, Plugin::Config& metaDataConfig, const bool thunderextension, const bool background);
 
     private:
         Core::NodeId _accessor;

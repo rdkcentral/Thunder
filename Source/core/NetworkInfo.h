@@ -223,17 +223,12 @@ namespace Core {
         {
         }
         IPV4AddressIterator(const uint16_t adapter);
-        inline IPV4AddressIterator(const IPV4AddressIterator& copy)
-            : _adapter(copy._adapter)
-            , _index(copy._index)
-            , _section1(copy._section1)
-            , _section2(copy._section2)
-            , _section3(copy._section3)
-        {
-        }
+        IPV4AddressIterator(const IPV4AddressIterator&) = delete;
+        IPV4AddressIterator& operator=(const IPV4AddressIterator&) = delete;
+
         inline IPV4AddressIterator(IPV4AddressIterator&& move) noexcept
             : _adapter(move._adapter)
-            , _index(move._index)
+            , _index(static_cast<uint16_t>(~0))
             , _section1(move._section1)
             , _section2(move._section2)
             , _section3(move._section3)
@@ -244,27 +239,13 @@ namespace Core {
             move._section2 = 0;
             move._section3 = 0;
         }
-        inline ~IPV4AddressIterator()
-        {
-        }
-
-        inline IPV4AddressIterator& operator=(const IPV4AddressIterator& RHS)
-        {
-            _adapter = RHS._adapter;
-            _index = RHS._index;
-
-            _section1 = RHS._section1;
-            _section2 = RHS._section2;
-            _section3 = RHS._section3;
-
-            return (*this);
-        }
+        inline ~IPV4AddressIterator() = default;
 
         inline IPV4AddressIterator& operator=(IPV4AddressIterator&& move) noexcept
         {
             if (this != &move) {
                 _adapter = move._adapter;
-                _index = move._index;
+                _index = (static_cast<uint16_t>(~0));
                 _section1 = move._section1;
                 _section2 = move._section2;
                 _section3 = move._section3;
@@ -323,17 +304,12 @@ namespace Core {
         {
         }
         IPV6AddressIterator(const uint16_t adapter);
-        inline IPV6AddressIterator(const IPV6AddressIterator& copy)
-            : _adapter(copy._adapter)
-            , _index(copy._index)
-            , _section1(copy._section1)
-            , _section2(copy._section2)
-            , _section3(copy._section3)
-        {
-        }
+        IPV6AddressIterator(const IPV6AddressIterator&) = delete;
+        IPV6AddressIterator& operator=(const IPV6AddressIterator&) = delete;
+
         inline IPV6AddressIterator(IPV6AddressIterator&& move) noexcept
             : _adapter(move._adapter)
-            , _index(move._index)
+            , _index(static_cast<uint16_t>(~0))
             , _section1(move._section1)
             , _section2(move._section2)
             , _section3(move._section3)
@@ -344,26 +320,13 @@ namespace Core {
             move._section2 = 0;
             move._section3 = 0;
         }
-
-        inline ~IPV6AddressIterator()
-        {
-        }
-
-        inline IPV6AddressIterator& operator=(const IPV6AddressIterator& RHS)
-        {
-            _adapter = RHS._adapter;
-            _index = RHS._index;
-            _section1 = RHS._section1;
-            _section2 = RHS._section2;
-            _section3 = RHS._section3;
-            return (*this);
-        }
+        inline ~IPV6AddressIterator() = default;
 
         inline IPV6AddressIterator& operator=(IPV6AddressIterator&& move) noexcept
         {
             if (this != &move) {
                 _adapter = move._adapter;
-                _index = move._index;
+                _index = (static_cast<uint16_t>(~0));
                 _section1 = move._section1;
                 _section2 = move._section2;
                 _section3 = move._section3;
@@ -443,29 +406,20 @@ namespace Core {
                 Reset();
             }
         }
-        inline AdapterIterator(const AdapterIterator& copy)
-            : _index(copy._index)
-        {
-        }
+        AdapterIterator(const AdapterIterator&) = delete;
+        AdapterIterator& operator=(const AdapterIterator&) = delete;
+
         inline AdapterIterator(AdapterIterator&& move) noexcept
-            : _index(move._index)
+            : _index(static_cast<uint16_t>(~0))
         {
             move._index = (static_cast<uint16_t>(~0));
         }
-        inline ~AdapterIterator()
-        {
-        }
-
-        inline AdapterIterator& operator=(const AdapterIterator& RHS)
-        {
-            _index = RHS._index;
-            return (*this);
-        }
+        inline ~AdapterIterator() = default;
 
         inline AdapterIterator& operator=(AdapterIterator&& move) noexcept
         {
             if (this != &move) {
-                _index = move._index;
+                _index = (static_cast<uint16_t>(~0));
 
                 move._index = (static_cast<uint16_t>(~0));
             }
@@ -540,43 +494,34 @@ namespace Core {
             , _list(container)
             , _index(_list.begin()) {
         }
-        inline IPV4AddressIterator(const IPV4AddressIterator& copy)
+        IPV4AddressIterator(const IPV4AddressIterator&) = delete;
+        IPV4AddressIterator& operator=(const IPV4AddressIterator&) = delete;
+
+        inline IPV4AddressIterator(IPV4AddressIterator&& move) noexcept
             : _reset(true)
-            , _list(copy._list)
-            , _index(_list.begin()) {
-        }
-        inline IPV4AddressIterator(IPV4AddressIterator&& move)
-            : _reset(move._reset)
             , _list(std::move(move._list))
-            , _index(std::move(move._index)) {
+            , _index(_list.begin())
+        {
             move._reset = true;
+            move._list.clear();
+            move._index = move._list.begin();
         }
         inline ~IPV4AddressIterator() = default;
 
-        inline IPV4AddressIterator& operator=(const IPV4AddressIterator& RHS)
-        {
-            _reset = RHS._reset;
-            _list = RHS._list;
-            if (RHS._index != RHS._list.end()) {
-                _index = find(_list.begin(), _list.end(), *(RHS._index));
-            } else {
-                _index = _list.begin();
-            }
-
-            return (*this);
-        }
-
-        inline IPV4AddressIterator& operator=(IPV4AddressIterator&& move)
+        inline IPV4AddressIterator& operator=(IPV4AddressIterator&& move) noexcept
         {
             if (this != &move) {
-                _reset = move._reset;
+                _reset = true;
                 _list = std::move(move._list);
-                _index = std::move(move._index);
+                _index = _list.begin();
 
                 move._reset = true;
+                move._list.clear();
+                move._index = move._list.begin();
             }
             return (*this);
         }
+
     public:
         inline bool IsValid() const
         {
@@ -746,12 +691,13 @@ namespace Core {
         AdapterIterator();
         AdapterIterator(const uint16_t index);
         AdapterIterator(const string& name);
-        AdapterIterator(const AdapterIterator& copy);
-        AdapterIterator(AdapterIterator&& move);
+        AdapterIterator(const AdapterIterator&) = delete;
+        AdapterIterator& operator=(const AdapterIterator&) = delete;
+
+        AdapterIterator(AdapterIterator&& move) noexcept;
         ~AdapterIterator() = default;
 
-        AdapterIterator& operator=(const AdapterIterator& RHS);
-        AdapterIterator& operator=(AdapterIterator&& move);
+        AdapterIterator& operator=(AdapterIterator&& move) noexcept;
 
     public:
         inline bool IsValid() const

@@ -72,50 +72,66 @@ namespace Core {
         class Iterator {
         public:
             Iterator() = delete;
+            Iterator(const Iterator&) = delete;
             Iterator& operator=(const Iterator&) = delete;
 
             Iterator(const std::map<IDENTIFIER, IFactory*>& warehouse)
-                : _map(warehouse)
+                : _map(&warehouse)
                 , _index(warehouse.begin())
                 , _start(true)
             {
             }
-            Iterator(const Iterator& copy)
-                : _map(copy._map)
-                , _index(_map.begin())
+            Iterator(Iterator&& move) noexcept
+                : _map(move._map)
+                , _index()
                 , _start(true)
             {
-            }
-            Iterator(Iterator&& move)
-                : _map(move._map.begin(), move._map.end())
-                , _index(move._index.begin(), move._index.end())
-                , _start(move._start)
-            {
-                move._map.clear();
-                move._index.clear();
+                if (_map != nullptr) {
+                    _index = _map->begin();
+                }
+                move._map = nullptr;
+                move._index = typename std::map<IDENTIFIER, IFactory*>::const_iterator();
                 move._start = true;
+            }
+            Iterator& operator=(Iterator&& move) noexcept
+            {
+                if (this != &move) {
+                    _map = move._map;
+                    _index = (_map != nullptr ? _map->begin() : typename std::map<IDENTIFIER, IFactory*>::const_iterator());
+                    _start = true;
+
+                    move._map = nullptr;
+                    move._index = typename std::map<IDENTIFIER, IFactory*>::const_iterator();
+                    move._start = true;
+                }
+
+                return (*this);
             }
             ~Iterator() = default;
 
         public:
             bool IsValid() const
             {
-                return ((_start == false) && (_index != _map.end()));
+                return ((_map != nullptr) && (_start == false) && (_index != _map->end()));
             }
             void Reset()
             {
                 _start = true;
-                _index = _map.begin();
+                if (_map != nullptr) {
+                    _index = _map->begin();
+                }
             }
             bool Next()
             {
-                if (_start == true) {
-                    _start = false;
-                } else if (_index != _map.end()) {
-                    _index++;
+                if (_map != nullptr) {
+                    if (_start == true) {
+                        _start = false;
+                    } else if (_index != _map->end()) {
+                        _index++;
+                    }
                 }
 
-                return (_index != _map.end());
+                return (IsValid());
             }
             inline const IDENTIFIER& Label() const
             {
@@ -143,7 +159,7 @@ namespace Core {
             }
 
         private:
-            const std::map<IDENTIFIER, IFactory*>& _map;
+            const std::map<IDENTIFIER, IFactory*>* _map;
             typename std::map<IDENTIFIER, IFactory*>::const_iterator _index;
             bool _start;
         };

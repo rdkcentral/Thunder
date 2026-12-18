@@ -72,12 +72,34 @@ namespace Core {
         EXPECT_EQ(textFragment2.ReverseFind(middle),15u);
         EXPECT_EQ(textFragment2.ReverseSkip(middle),16u);
 
-        const TCHAR splitters[] ={'/',','};
+        const TCHAR splitters[] = {'/', ',', '\0'};
         ::Thunder::Core::TextSegmentIterator iterator1(::Thunder::Core::TextFragment(string(buffer), 16, 5), false,splitters);
-        ::Thunder::Core::TextSegmentIterator iterator2(iterator1);
-        index = iterator2;
-        iterator2.Reset();
+        EXPECT_TRUE(iterator1.Next());
+        EXPECT_TRUE(iterator1.Next());
+        EXPECT_STREQ(iterator1.Current().Text().c_str(), _T("test"));
+
+        ::Thunder::Core::TextSegmentIterator iterator2(std::move(iterator1));
+        EXPECT_FALSE(iterator1.IsValid());
+        EXPECT_FALSE(iterator1.Next());
+        EXPECT_FALSE(iterator2.IsValid());
+        EXPECT_TRUE(iterator2.Next());
+        EXPECT_TRUE(iterator2.Current().IsEmpty());
+        EXPECT_TRUE(iterator2.Next());
+        EXPECT_STREQ(iterator2.Current().Text().c_str(), _T("test"));
+
+        index = std::move(iterator2);
+        EXPECT_FALSE(iterator2.IsValid());
+        EXPECT_FALSE(index.IsValid());
+        EXPECT_TRUE(index.Next());
+        EXPECT_TRUE(index.Current().IsEmpty());
+        EXPECT_TRUE(index.Next());
+        EXPECT_STREQ(index.Current().Text().c_str(), _T("test"));
+
         ::Thunder::Core::TextSegmentIterator iterator3;
+        EXPECT_FALSE(iterator3.Next());
+
+        static_assert(std::is_copy_constructible<::Thunder::Core::TextSegmentIterator>::value == false, "TextSegmentIterator must not be copy constructible");
+        static_assert(std::is_copy_assignable<::Thunder::Core::TextSegmentIterator>::value == false, "TextSegmentIterator must not be copy assignable");
     }
 
 } // Core

@@ -157,41 +157,30 @@ namespace Core {
                     , _buffer(buffer)
                 {
                 }
-                Iterator(const Iterator& copy)
-                    : _length(copy._length)
-                    , _index(copy._index)
-                    , _buffer(copy._buffer)
-                {
-                }
+                Iterator(const Iterator&) = delete;
+                Iterator& operator=(const Iterator&) = delete;
+
                 Iterator(Iterator&& move) noexcept
                     : _length(move._length)
-                    , _index(move._index)
+                    , _index(0xFFFF)
                     , _buffer(move._buffer)
                 {
                     move._length = 0;
                     move._index = 0xFFFF;
-                    move._buffer = 0;
+                    move._buffer = nullptr;
                 }
-                ~Iterator()
-                {
-                }
+                ~Iterator() = default;
 
-                Iterator& operator=(const Iterator& RHS)
-                {
-                    _length = RHS._length;
-                    _index = RHS._index;
-                    _buffer = RHS._buffer;
-                    return (*this);
-                }
                 Iterator& operator=(Iterator&& move) noexcept
                 {
                     if (this != &move) {
                         _length = move._length;
-                        _index = move._index;
+                        _index = 0xFFFF;
                         _buffer = move._buffer;
+
                         move._length = 0;
                         move._index = 0xFFFF;
-                        move._buffer = 0;
+                        move._buffer = nullptr;
                     }
                     return (*this);
                 }

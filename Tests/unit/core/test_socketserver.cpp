@@ -121,8 +121,7 @@ namespace Core {
     }
 
     // ---------------------------------------------------------------------
-    // Move: the destination takes the clients and starts from the first one,
-    // like a copy. The moved-from source is not used afterwards.
+    // Move: the destination takes the clients and starts from the first one.
     // ---------------------------------------------------------------------
 
     TEST(Core_SocketServerIterator, MoveConstruct)
@@ -158,73 +157,47 @@ namespace Core {
     }
 
     // ---------------------------------------------------------------------
-    // Copy: the copy gets its own list and starts from the first client;
-    // the source is not changed.
+    // The moved-from source is left empty and before the first client.
     // ---------------------------------------------------------------------
 
-    TEST(Core_SocketServerIterator, CopyConstruct)
+    TEST(Core_SocketServerIterator, MovedFromIsEmpty)
     {
         ClientMap clients = MakeClients(3);
         Iterator source(clients);
         ASSERT_TRUE(source.Next()); // on client 1
 
-        Iterator copy(source);
+        Iterator moved(std::move(source));
 
-        EXPECT_EQ(copy.Count(), 3u);
-        EXPECT_FALSE(copy.IsValid()); // starts before the first client
-        EXPECT_EQ(Walk(copy), 3u);
+        EXPECT_EQ(source.Count(), 0u);
+        EXPECT_FALSE(source.IsValid());
+        EXPECT_FALSE(source.Next());
 
-        ASSERT_TRUE(source.IsValid()); // source unchanged
-        EXPECT_EQ(source.Client()->Id(), 1u);
-    }
+        Iterator target;
+        target = std::move(moved);
 
-    TEST(Core_SocketServerIterator, CopyAssign)
-    {
-        ClientMap clients = MakeClients(3);
-        Iterator source(clients);
-        ASSERT_TRUE(source.Next()); // on client 1
-
-        ClientMap old = MakeClients(5);
-        Iterator target(old);
-        target = source;
-
-        EXPECT_EQ(target.Count(), 3u);
-        EXPECT_FALSE(target.IsValid()); // starts before the first client
+        EXPECT_EQ(moved.Count(), 0u);
+        EXPECT_FALSE(moved.IsValid());
         EXPECT_EQ(Walk(target), 3u);
-
-        ASSERT_TRUE(source.IsValid()); // source unchanged
-        EXPECT_EQ(source.Client()->Id(), 1u);
     }
 
     // ---------------------------------------------------------------------
-    // Assignment returns *this (chaining works) and self-assignment is safe.
+    // Copying is not allowed; self-move-assignment is safe.
     // ---------------------------------------------------------------------
 
-    TEST(Core_SocketServerIterator, ChainedAssign)
-    {
-        ClientMap clients = MakeClients(2);
-        Iterator source(clients);
-        Iterator a;
-        Iterator b;
+    static_assert(std::is_copy_constructible<Iterator>::value == false, "Iterator must not be copy constructible");
+    static_assert(std::is_copy_assignable<Iterator>::value == false, "Iterator must not be copy assignable");
+    static_assert(std::is_nothrow_move_constructible<Iterator>::value == true, "Iterator must be nothrow move constructible");
+    static_assert(std::is_nothrow_move_assignable<Iterator>::value == true, "Iterator must be nothrow move assignable");
 
-        a = b = source;
-
-        EXPECT_EQ(a.Count(), 2u);
-        EXPECT_EQ(b.Count(), 2u);
-        EXPECT_EQ(Walk(a), 2u);
-    }
-
-    TEST(Core_SocketServerIterator, SelfAssign)
+    TEST(Core_SocketServerIterator, SelfMoveAssign)
     {
         ClientMap clients = MakeClients(2);
         Iterator iterator(clients);
-        Iterator& alias = iterator; // alias avoids self-assignment warnings
-
-        iterator = alias;
-        EXPECT_EQ(Walk(iterator), 2u);
+        Iterator& alias = iterator; // alias avoids self-move warnings
 
         iterator = std::move(alias);
         EXPECT_EQ(iterator.Count(), 2u);
+        EXPECT_EQ(Walk(iterator), 2u);
     }
 
 } // namespace Core

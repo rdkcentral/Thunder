@@ -93,7 +93,7 @@ namespace Core {
     typedef IteratorMapClass<std::map<uint8_t, DataClass*>, DataClass*, uint8_t> DataMapIterator;
 
     template <typename T>
-    void Validate(T iterator, uint8_t index)
+    void Validate(T& iterator, uint8_t index)
     {
         EXPECT_EQ(index, iterator.Index());
         if ((index > 0) && (index < 4)) {
@@ -104,7 +104,7 @@ namespace Core {
     }
 
     template <typename T>
-    void ValidateMap(T iterator, uint8_t index)
+    void ValidateMap(T& iterator, uint8_t index)
     {
         EXPECT_EQ(index, iterator.Index());
         if ((index > 0) && (index < 4)) {

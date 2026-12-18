@@ -43,12 +43,12 @@ namespace Core {
             {
                 ASSERT(command.empty() == false);
             }
-            Options(const string& command, const Iterator& options)
+            Options(const string& command, Iterator&& options)
                 : _command(command)
                 , _options()
             {
                 ASSERT(command.empty() == false);
-                Add(options);
+                Add(std::move(options));
             }
             Options(const Options& copy)
                 : _command(copy._command)
@@ -85,9 +85,9 @@ namespace Core {
                 return *this;
             }
 
-            Options& Add(const Iterator& options)
+            Options& Add(Iterator&& options)
             {
-                Iterator index(options);
+                Iterator index(std::move(options));
 
                 _options.clear();
 

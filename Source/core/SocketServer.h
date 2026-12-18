@@ -56,36 +56,30 @@ namespace Core {
                 }
                 _iterator = _clients.begin();
             }
-            IteratorType(const IteratorType<HANDLECLIENT>& copy)
-                : _atHead(true)
-                , _clients(copy._clients)
-                , _iterator(_clients.begin())
-            {
-            }
-            IteratorType(IteratorType<HANDLECLIENT>&& move)
+            IteratorType(const IteratorType<HANDLECLIENT>&) = delete;
+            IteratorType& operator=(const IteratorType<HANDLECLIENT>&) = delete;
+
+            IteratorType(IteratorType<HANDLECLIENT>&& move) noexcept
                 : _atHead(true)
                 , _clients(std::move(move._clients))
                 , _iterator(_clients.begin())
             {
+                move._atHead = true;
+                move._clients.clear();
+                move._iterator = move._clients.begin();
             }
             ~IteratorType() = default;
 
-            IteratorType& operator=(const IteratorType<HANDLECLIENT>& RHS)
-            {
-                if (this != &RHS) {
-                    _atHead = true;
-                    _clients = RHS._clients;
-                    _iterator = _clients.begin();
-                }
-
-                return (*this);
-            }
-            IteratorType& operator=(IteratorType<HANDLECLIENT>&& move)
+            IteratorType& operator=(IteratorType<HANDLECLIENT>&& move) noexcept
             {
                 if (this != &move) {
                     _atHead = true;
                     _clients = std::move(move._clients);
                     _iterator = _clients.begin();
+
+                    move._atHead = true;
+                    move._clients.clear();
+                    move._iterator = move._clients.begin();
                 }
 
                 return (*this);
