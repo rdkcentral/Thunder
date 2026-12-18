@@ -1014,7 +1014,7 @@ namespace PluginHost {
 
                 return (result);
             }
-            inline Core::ProxyType<Web::Response> Evaluate(const Request& request)
+            inline Core::ProxyType<Web::Response> Evaluate(const Request& request, const bool loopbackConnection)
             {
                 Core::ProxyType<Web::Response> result;
 
@@ -1035,7 +1035,7 @@ namespace PluginHost {
                     result->Message = _T("No Content"); // Core::EnumerateType<Web::WebStatus>(_optionResponse->ErrorCode).Text();
                     result->Allowed = request.AccessControlMethod.Value();
                     result->AccessControlMethod = Request::HTTP_GET | Request::HTTP_POST | Request::HTTP_PUT | Request::HTTP_DELETE;
-                    result->AccessControlOrigin = _T("*");
+                    SetAccessControlOrigin(loopbackConnection, request, *result);
                     result->AccessControlHeaders = _T("Content-Type");
 
                     // This will last for an hour, try again after an hour :-)
@@ -4702,6 +4702,14 @@ namespace PluginHost {
                     ASSERT(_service.IsValid() == true);
                     return _service->Callsign();
                 }
+                bool IsLoopbackConnection() const
+                {
+                    ASSERT(_server != nullptr);
+
+                    Core::ProxyType<Channel> channel(_server->Connection(_ID));
+
+                    return ((channel.IsValid() == true) && (channel->Link().RemoteNode().IsLocalInterface() == true));
+                }
                 void Completed() {
                     ASSERT(_ID != static_cast<uint32_t>(~0));
                     ASSERT(_server != nullptr);
@@ -4746,11 +4754,6 @@ namespace PluginHost {
                 }
 
             public:
-                static void Initialize()
-                {
-                    _missingResponse->ErrorCode = Web::STATUS_INTERNAL_SERVER_ERROR;
-                    _missingResponse->Message = _T("There is no response from the requested service.");
-                }
                 Core::ProxyType<Web::Response> Set(const uint32_t id, Server* server, Core::ProxyType<Service>& service, Core::ProxyType<Web::Request>& request, const string& token, const bool JSONRPC)
                 {
                     Core::ProxyType<Web::Response> response;
@@ -4829,7 +4832,9 @@ namespace PluginHost {
                     if (_jsonrpc == false) {
                         response = Job::Process(_request);
                         if (response.IsValid() == false) {
-                            response = _missingResponse;
+                            response = IFactories::Instance().Response();
+                            response->ErrorCode = Web::STATUS_INTERNAL_SERVER_ERROR;
+                            response->Message = _T("There is no response from the requested service.");
                         }
                     }
                     else {
@@ -4873,8 +4878,7 @@ namespace PluginHost {
 
                     if (response.IsValid() == true) {
                         // Seems we can handle..
-                        if (response->AccessControlOrigin.IsSet() == false)
-                            response->AccessControlOrigin = _T("*");
+                        SetAccessControlOrigin(IsLoopbackConnection(), *_request, *response);
 
                         if (response->CacheControl.IsSet() == false)
                             response->CacheControl = _T("no-cache, private, no-store, must-revalidate, max-stale=0, post-check=0, pre-check=0");
@@ -4908,8 +4912,6 @@ namespace PluginHost {
                 Core::ProxyType<Web::Request> _request;
                 string _token;
                 bool _jsonrpc;
-
-                static Core::ProxyType<Web::Response> _missingResponse;
             };
             class JSONElementJob : public Job {
             public:
@@ -5077,8 +5079,6 @@ namespace PluginHost {
             }
             static void Initialize(const string& serverPrefix)
             {
-                WebRequestJob::Initialize();
-
                 _missingCallsign->ErrorCode = Web::STATUS_BAD_REQUEST;
                 _missingCallsign->Message = _T("After the /") + serverPrefix + _T("/ URL a Callsign is expected.");
 
@@ -5115,9 +5115,6 @@ namespace PluginHost {
                 if (State() == Channel::ChannelState::WEB) {
                     Core::ProxyType<Web::Response> response = IFactories::Instance().Response();
 
-                    if (response->AccessControlOrigin.IsSet() == false)
-                        response->AccessControlOrigin = _T("*");
-
                     if (response->CacheControl.IsSet() == false)
                         response->CacheControl = _T("no-cache, private, no-store, must-revalidate, max-stale=0, post-check=0, pre-check=0");
 
@@ -5137,6 +5134,13 @@ namespace PluginHost {
             }
 
         private:
+            bool DesignatorAllowed(const Core::JSONRPC::Message& message, const string& routedCallsign) const
+            {
+                const string designatorCallsign(Core::JSONRPC::Message::Callsign(message.Designator.Value()));
+                return ((routedCallsign == _parent.Services().ControllerCallsign()) || (designatorCallsign.empty() == true) ||
+                    (designatorCallsign == routedCallsign));
+            }
+
             bool Allowed(const string& pathParameter, const string& queryParameters)
             {
                 Core::URL::KeyValue options(queryParameters);
@@ -5242,9 +5246,18 @@ namespace PluginHost {
                         if (message.IsValid() == true) {
                             ASSERT(request->Service().IsValid() == true);
                             message->ImplicitCallsign(request->Service()->Callsign());
-                            if (security->Allowed(*message) == false) {
+
+                            const bool designatorAllowed = ((request->RestfulCall() == true) ||
+                                (DesignatorAllowed(*message, request->Service()->Callsign()) == true));
+
+                            if (designatorAllowed == false) {
+                                SYSLOG(Logging::Error, (_T("Security: JSON-RPC designator '%s' does not match URL service '%s'"),
+                                    message->Designator.Value().c_str(), request->Service()->Callsign().c_str()));
+                            }
+
+                            if ((designatorAllowed == false) || (security->Allowed(*message) == false)) {
                                 request->Unauthorized();
-                        }
+                            }
                         }
                     }
                 }
@@ -5293,7 +5306,7 @@ namespace PluginHost {
                     Core::ProxyType<Web::Response> response;
 
                     if (request->RestfulCall() == true) {
-                        response = service->Evaluate(*request);
+                        response = service->Evaluate(*request, Link().RemoteNode().IsLocalInterface());
                     }
 
                     if (response.IsValid() == true) {
@@ -5379,9 +5392,16 @@ namespace PluginHost {
 
                         message->ImplicitCallsign(_service->Callsign());
 
-                        PluginHost::Channel::Lock();
-                        securityClearance = _security->Allowed(*message);
-                        PluginHost::Channel::Unlock();
+                        securityClearance = DesignatorAllowed(*message, _service->Callsign());
+
+                        if (securityClearance == true) {
+                            PluginHost::Channel::Lock();
+                            securityClearance = _security->Allowed(*message);
+                            PluginHost::Channel::Unlock();
+                        } else {
+                            SYSLOG(Logging::Error, (_T("Security: JSON-RPC designator '%s' does not match URL service '%s'"),
+                                message->Designator.Value().c_str(), _service->Callsign().c_str()));
+                        }
 
                         if (securityClearance == false) {
                             // Oopsie daisy we are not allowed to handle this request.
@@ -5972,6 +5992,8 @@ namespace PluginHost {
         }
 
     private:
+        static bool IsLoopbackOrigin(const string& origin);
+        static void SetAccessControlOrigin(const bool isLoopbackConnection, const Web::Request& request, Web::Response& response);
         void InsertLoadPluginConfig(Core::JSON::ArrayType<Plugin::Config>::Iterator& index, Plugin::Config& metaDataConfig, const bool thunderextension, const bool background);
 
     private:
