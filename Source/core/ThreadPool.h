@@ -457,6 +457,12 @@ namespace Core {
                     _adminLock.Unlock();
                 }
             }
+            bool IsExecutingJob (const ProxyType<IDispatch>& job) {
+                ASSERT(job.IsValid());
+                Core::SafeSyncType<Core::CriticalSection> lock(_adminLock);
+                return (_currentRequest == job);
+
+            }
             uint32_t Completed (const ProxyType<IDispatch>& job, const uint32_t waitTime) {
                 uint32_t result = ERROR_UNKNOWN_KEY;
 
@@ -745,7 +751,7 @@ namespace Core {
                     // If we are the running job, no need to revoke ourselves, I guess we know what we are doing :-)
                     // and we would cause a deadlock if we are waiting for our selves to complete :-)
                     if (index->Id() == Thread::ThreadId()) {
-                        result = ERROR_NONE;
+                        result = (index->Me().IsExecutingJob(job) ? ERROR_NONE: ERROR_UNKNOWN_KEY);
                     }
                     else {
                         uint32_t outcome = index->Me().Completed(job, waitTime);
