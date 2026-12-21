@@ -17,7 +17,9 @@
  * limitations under the License.
  */
 
+#include <atomic>
 #include <chrono>
+#include <functional>
 #include <thread>
 
 #include <gtest/gtest.h>
@@ -1497,6 +1499,145 @@ namespace Core {
             job.Release();
         }
         jobs.clear();
+    }
+
+    class LambdaJob : public ::Thunder::Core::IDispatch {
+    public:
+        LambdaJob() = delete;
+        LambdaJob(LambdaJob&&) = delete;
+        LambdaJob(const LambdaJob&) = delete;
+        LambdaJob& operator=(LambdaJob&&) = delete;
+        LambdaJob& operator=(const LambdaJob&) = delete;
+
+        explicit LambdaJob(std::function<void()>&& handler)
+            : _handler(std::move(handler))
+        {
+        }
+        ~LambdaJob() override = default;
+
+    public:
+        void Dispatch() override
+        {
+            _handler();
+        }
+
+    private:
+        std::function<void()> _handler;
+    };
+
+    // A worker revoking a job that is executing on another worker must wait for that job to complete,
+    // even if the revoking worker is visited first while scanning the pool units.
+    TEST(Core_ThreadPool, CheckThreadPool_RevokeFromWorker_WaitsForJobRunningOnOtherWorker)
+    {
+        constexpr uint8_t jobCount = 2;
+        // ThreadPoolTester allows (threadCount - 1) workers to run low priority jobs, so use one
+        // extra worker to have both jobs executing concurrently.
+        constexpr uint8_t threadCount = jobCount + 1;
+        constexpr uint32_t guardTime = MaxJobWaitTime * 5;
+
+        ThreadPoolTester threadPool(threadCount, 0, threadCount);
+        ::Thunder::Core::ThreadPool& pool = threadPool.Pool();
+
+        ::Thunder::Core::Event allStarted(false, true);
+        ::Thunder::Core::Event revoking(false, true);
+        ::Thunder::Core::Event release(false, true);
+        std::atomic<uint8_t> started { 0 };
+        std::atomic<uint8_t> unit[jobCount] { { 0 }, { 0 } };
+        std::atomic<bool> completed[jobCount] { { false }, { false } };
+        std::atomic<bool> revokerRan { false };
+        std::atomic<bool> targetCompletedOnReturn { false };
+        std::atomic<uint32_t> revokeResult { ::Thunder::Core::ERROR_UNAVAILABLE };
+
+        ::Thunder::Core::ProxyType<::Thunder::Core::IDispatch> jobs[jobCount];
+
+        auto body = [&](const uint8_t self) {
+            const uint8_t other = (self == 0 ? 1 : 0);
+
+            uint8_t index = 0;
+            while ((index < pool.Count()) && (pool.Id(index) != ::Thunder::Core::Thread::ThreadId())) {
+                index++;
+            }
+            unit[self] = index;
+
+            if (++started == jobCount) {
+                allStarted.SetEvent();
+            }
+
+            if (allStarted.Lock(guardTime) == ::Thunder::Core::ERROR_NONE) {
+                // The job on the lower pool unit is the revoker, so the scan in Revoke hits its own
+                // thread before reaching the unit that executes the target job.
+                if (unit[self] < unit[other]) {
+                    revokerRan = true;
+                    revoking.SetEvent();
+                    revokeResult = pool.Revoke(jobs[other], guardTime);
+                    targetCompletedOnReturn = completed[other].load();
+                } else {
+                    release.Lock(guardTime);
+                }
+            }
+
+            completed[self] = true;
+        };
+
+        jobs[0] = ::Thunder::Core::ProxyType<::Thunder::Core::IDispatch>(::Thunder::Core::ProxyType<LambdaJob>::Create([&body]() { body(0); }));
+        jobs[1] = ::Thunder::Core::ProxyType<::Thunder::Core::IDispatch>(::Thunder::Core::ProxyType<LambdaJob>::Create([&body]() { body(1); }));
+
+        pool.Run();
+        pool.Submit(jobs[0], 0);
+        pool.Submit(jobs[1], 0);
+
+        EXPECT_EQ(revoking.Lock(guardTime), ::Thunder::Core::ERROR_NONE);
+
+        // Give the revoker time to enter Revoke before the target job is allowed to finish.
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        release.SetEvent();
+
+        for (uint32_t waited = 0; ((completed[0] == false) || (completed[1] == false)) && (waited < guardTime); waited += 10) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+
+        threadPool.Stop();
+
+        EXPECT_TRUE(revokerRan.load());
+        EXPECT_EQ(revokeResult.load(), ::Thunder::Core::ERROR_NONE);
+        EXPECT_TRUE(targetCompletedOnReturn.load());
+
+        jobs[0].Release();
+        jobs[1].Release();
+    }
+
+    // A worker revoking a job that is neither queued nor executing must not report success,
+    // while revoking its own running job must still succeed without deadlocking.
+    TEST(Core_ThreadPool, CheckThreadPool_RevokeFromWorker_ReturnsUnknownKeyForJobNotRunning)
+    {
+        ThreadPoolTester threadPool(1, 0, 1);
+        ::Thunder::Core::ThreadPool& pool = threadPool.Pool();
+
+        ::Thunder::Core::Event done(false, true);
+        std::atomic<uint32_t> idleResult { ::Thunder::Core::ERROR_UNAVAILABLE };
+        std::atomic<uint32_t> selfResult { ::Thunder::Core::ERROR_UNAVAILABLE };
+
+        ::Thunder::Core::ProxyType<::Thunder::Core::IDispatch> idle = ::Thunder::Core::ProxyType<::Thunder::Core::IDispatch>(::Thunder::Core::ProxyType<LambdaJob>::Create([]() {}));
+        ::Thunder::Core::ProxyType<::Thunder::Core::IDispatch> revoker;
+
+        revoker = ::Thunder::Core::ProxyType<::Thunder::Core::IDispatch>(::Thunder::Core::ProxyType<LambdaJob>::Create([&]() {
+            idleResult = pool.Revoke(idle, MaxJobWaitTime);
+            selfResult = pool.Revoke(revoker, MaxJobWaitTime);
+            done.SetEvent();
+        }));
+
+        pool.Run();
+        pool.Submit(revoker, 0);
+
+        EXPECT_EQ(done.Lock(MaxJobWaitTime * 5), ::Thunder::Core::ERROR_NONE);
+
+        threadPool.Stop();
+
+        EXPECT_EQ(idleResult.load(), ::Thunder::Core::ERROR_UNKNOWN_KEY);
+        EXPECT_EQ(selfResult.load(), ::Thunder::Core::ERROR_NONE);
+
+        revoker.Release();
+        idle.Release();
     }
 
 } // Core
