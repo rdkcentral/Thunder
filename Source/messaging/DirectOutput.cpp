@@ -19,6 +19,10 @@
 
 #include "DirectOutput.h"
 
+#ifndef __WINDOWS__
+#include <syslog.h>
+#endif
+
 namespace Thunder {
 
     namespace Messaging {
