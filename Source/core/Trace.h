@@ -27,7 +27,7 @@
 #include "AssertionControl.h"
 #endif
 
-#ifndef __WINDOWS__
+#if !defined(__WINDOWS__) && !defined(THUNDER_NO_SYSLOG)
 #include <syslog.h>
 #endif
 
@@ -294,7 +294,7 @@ namespace Thunder {
             Core::LogMessage(Core::ToString(__FILE__).c_str(), __LINE__, MESSAGE)); \
     }
 
-#ifdef __WINDOWS__
+#if defined(__WINDOWS__) || defined(THUNDER_NO_SYSLOG)
     #define CC_SYSLOG(format, ...)                                              \
         do {                                                                    \
             fprintf(stderr, "CRITICAL CONDITION! " format "\n", ##__VA_ARGS__); \
