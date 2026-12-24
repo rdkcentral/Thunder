@@ -27,10 +27,6 @@
 #include "AssertionControl.h"
 #endif
 
-#ifndef __WINDOWS__
-#include <syslog.h>
-#endif
-
 namespace Thunder {
     namespace Core {
         template <typename T, size_t S>
@@ -308,21 +304,7 @@ namespace Thunder {
             Core::LogMessage(Core::ToString(__FILE__).c_str(), __LINE__, MESSAGE)); \
     }
 
-#define CC_SYSLOG_COMMON(format, ...)                                       \
-    do {                                                                    \
-        fprintf(stderr, "CRITICAL CONDITION! " format "\n", ##__VA_ARGS__); \
-        fflush(stderr);                                                     \
-    } while(0)
-
-#ifdef __WINDOWS__
-    #define CC_SYSLOG(format, ...) CC_SYSLOG_COMMON(format, ##__VA_ARGS__)
-#else
-    #define CC_SYSLOG(format, ...)                                          \
-        do {                                                                \
-            syslog(LOG_ERR, "CRITICAL CONDITION! " format, ##__VA_ARGS__);  \
-            CC_SYSLOG_COMMON(format, ##__VA_ARGS__);                        \
-        } while(0)
-#endif
+#define CC_SYSLOG(format, ...) Thunder::Core::CCSysLog(format, ##__VA_ARGS__)
 
 namespace Thunder {
 namespace Core {
@@ -331,6 +313,7 @@ namespace Core {
 #if defined(__CORE_MESSAGING__) && defined(__WINDOWS__)
     EXTERNAL const std::string& GetProgramName();
 #endif
+    EXTERNAL void CCSysLog(const char format[], ...) PRINTF_FORMAT(1, 2);
 }
 } // namespace Core
 

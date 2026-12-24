@@ -3,6 +3,10 @@
 
 #include "Module.h"
 
+#ifndef __WINDOWS__
+#include <syslog.h>
+#endif
+
 #ifdef USE_BREAKPAD
 #include <client/linux/handler/exception_handler.h>
 #endif

@@ -20,6 +20,10 @@
 #include "DirectOutput.h"
 #include "ConsoleStreamRedirect.h"
 
+#ifndef __WINDOWS__
+#include <syslog.h>
+#endif
+
 namespace Thunder {
 
     namespace Messaging {
