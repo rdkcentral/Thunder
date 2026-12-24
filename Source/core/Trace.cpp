@@ -25,6 +25,9 @@
 #if defined(__APPLE__)
 #include <pthread.h>
 #endif
+#ifndef __WINDOWS__
+#include <syslog.h>
+#endif
 
 namespace Thunder {
 namespace Core {
@@ -76,5 +79,20 @@ namespace Core {
         return (programName);
     }
 #endif
+
+    void CCSysLog(const char format[], ...)
+    {
+        char buffer[1024];
+        va_list args;
+        va_start(args, format);
+        vsnprintf(buffer, sizeof(buffer), format, args);
+        va_end(args);
+
+    #ifndef __WINDOWS__
+        syslog(LOG_ERR, "CRITICAL CONDITION! %s", buffer);
+    #endif
+        fprintf(stderr, "CRITICAL CONDITION! %s\n", buffer);
+        fflush(stderr);
+    }
 }
 } // namespace Core
